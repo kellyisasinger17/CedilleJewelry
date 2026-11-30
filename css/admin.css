@@ -1,0 +1,23 @@
+.admin { background: var(--ivory); font: 1rem/1.6 var(--secondary); }
+.admin [hidden] { display: none !important; }
+.admin-header { min-height: 4rem; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .5rem 1rem; padding: .7rem clamp(1rem, 4vw, 3rem); border-bottom: 1px solid var(--gold); }
+.admin-header > span { font: 1.4rem var(--display-heading); }
+.admin-label { display: inline-block; margin-inline-start: .4rem; font: .9rem var(--secondary); }
+.admin-layout { display: grid; align-items: start; gap: 1.5rem; max-width: 76rem; margin: auto; padding: clamp(1rem, 5vw, 3rem); }
+.admin-layout:has(#admin-sidebar[hidden]) { max-width: 37rem; }
+.admin-panel { padding: clamp(1rem, 4vw, 2rem); border: 1px solid var(--gold); border-radius: .3rem; background: white; min-width: 0; }
+.admin-panel h1 { margin: 0 0 1rem; font-size: clamp(1.8rem, 5vw, 2.6rem); line-height: 1.2; font-weight: 400; }
+.admin :is(button, input) { font: inherit; min-height: 2.75rem; border: 1px solid var(--gold-text); border-radius: .25rem; padding: .45rem .7rem; }
+.admin button { background: var(--espresso); color: var(--ivory); cursor: pointer; }
+.admin button:disabled { opacity: .65; cursor: wait; }
+.admin input { display: block; width: 100%; margin: .35rem 0 1rem; color: var(--espresso); background: white; }
+.admin form a { display: inline-block; margin: .75rem; }
+.admin summary { cursor: pointer; padding: .55rem 0; }
+.admin nav a { display: block; padding: .6rem; border-left: 3px solid var(--gold-text); }
+#admin-error { color: #8b1e18; }
+#admin-status:empty, #admin-error:empty { display: none; }
+#admin-qr { margin: 1rem 0; }
+#admin-setup-key { overflow-wrap: anywhere; }
+@media (min-width: 48rem) {
+  .admin-layout:has(#admin-sidebar:not([hidden])) { grid-template-columns: minmax(10rem, 14rem) 1fr; }
+}

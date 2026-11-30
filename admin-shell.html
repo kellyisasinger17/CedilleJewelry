@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Administration | Cédille &amp; Co.</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Viaoda+Libre&amp;family=Libre+Baskerville:wght@400;700&amp;display=swap">
+  <link rel="stylesheet" href="/css/style.css">
+  <link rel="stylesheet" href="/css/admin.css">
+  <script defer src="/js/admin-supabase.js"></script>
+  <script defer src="/js/admin.js"></script>
+</head>
+<body class="admin">
+  <a class="skip-link" href="#admin-main">Skip to content</a>
+  <header class="admin-header">
+    <span>Cédille &amp; Co. <span class="admin-label">Administration</span></span>
+    <button id="admin-logout" type="button" hidden>Sign out</button>
+  </header>
+  <div class="admin-layout" id="admin-layout">
+    <details id="admin-sidebar" hidden open>
+      <summary>Navigation</summary>
+      <nav aria-label="Administration"><a href="/admin" aria-current="page">Overview</a></nav>
+    </details>
+    <main class="admin-panel" id="admin-main" tabindex="-1">
+      <h1 id="admin-title">Administration</h1>
+      <p id="admin-status" role="status">Loading secure sign-in…</p>
+      <p id="admin-error" role="alert"></p>
+      <form id="admin-login" hidden>
+        <label>Email address <input name="email" type="email" autocomplete="username" required></label>
+        <label>Password <input name="password" type="password" autocomplete="current-password" required></label>
+        <button type="submit">Sign in</button>
+        <a href="/admin/reset-password">Forgot password?</a>
+      </form>
+      <section id="admin-mfa" hidden aria-label="Authenticator">
+        <div id="admin-enrollment" hidden>
+          <p>In Microsoft Authenticator, tap Add account, choose Other account, then scan this QR code.</p>
+          <button id="admin-generate" type="button">Generate QR code</button>
+          <img id="admin-qr" alt="Authenticator setup QR code" width="200" height="200" hidden>
+          <details id="admin-manual" hidden><summary>Enter a setup key manually</summary><code id="admin-setup-key"></code></details>
+        </div>
+        <form id="admin-code" hidden>
+          <label>Six-digit authenticator code <input name="code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required></label>
+          <button type="submit">Verify code</button>
+        </form>
+      </section>
+      <form id="admin-reset" hidden>
+        <label>Email address <input name="email" type="email" autocomplete="email" required></label>
+        <button type="submit">Send reset link</button>
+        <a href="/admin/login">Back to sign-in</a>
+      </form>
+      <form id="admin-password" hidden>
+        <label>New password <input name="password" type="password" autocomplete="new-password" minlength="12" required></label>
+        <button type="submit">Update password</button>
+      </form>
+      <section id="admin-overview" hidden>
+        <p id="admin-role"></p>
+        <p>Store management sections will appear here as they become available.</p>
+      </section>
+    </main>
+  </div>
+</body>
+</html>

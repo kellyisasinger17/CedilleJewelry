@@ -1,0 +1,23 @@
+[build]
+  command = "mkdir -p dist && cp *.html dist/ && cp -R assets css js dist/ && cp node_modules/@supabase/supabase-js/dist/umd/supabase.js dist/js/admin-supabase.js"
+  publish = "dist"
+  functions = "netlify/functions"
+
+[[redirects]]
+  from = "/admin"
+  to = "/admin-shell.html"
+  status = 200
+
+[[redirects]]
+  from = "/admin/*"
+  to = "/admin-shell.html"
+  status = 200
+
+[[headers]]
+  for = "/admin*"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow"
+    Cache-Control = "no-store"
+    Referrer-Policy = "no-referrer"
+    X-Content-Type-Options = "nosniff"
+    Content-Security-Policy = "default-src 'none'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://*.supabase.co; form-action 'none'; base-uri 'none'; frame-ancestors 'none'"
