@@ -16,7 +16,7 @@ export default async (request, context) => {
       throw new Error("Admin Auth configuration unavailable");
     }
   } catch {
-    return json({}, 503);
+    return json({ code: "auth_config_unavailable" }, 503);
   }
   const authorization = request.headers.get("authorization");
   if (!authorization) return Response.json({ url: url.origin, key }, { headers });
@@ -27,7 +27,10 @@ export default async (request, context) => {
       body: "{}", redirect: "error", signal: AbortSignal.timeout(8000),
     });
     if (response.status === 401 || response.status === 403) return json({}, response.status);
-    if (!response.ok) return json({}, 503);
+    if (!response.ok) {
+      const { code } = await response.json().catch(() => ({}));
+      return json({ code: code === "PGRST202" ? "admin_schema_unavailable" : "admin_access_unavailable" }, 503);
+    }
     const access = await response.json();
     if (!access.member) return json({}, 403);
     return Response.json(access, { headers });

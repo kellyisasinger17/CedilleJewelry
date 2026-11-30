@@ -5,6 +5,7 @@
   const status = (message = "") => { get("status").textContent = message; };
   const error = (message = "") => { get("error").textContent = message; };
   const endpoint = "/.netlify/functions/admin-access";
+  const recoveryUrl = "https://cedilleandco.com/admin/reset-password";
   const route = location.pathname.replace(/\/$/, "");
   const recovery = route === "/admin/reset-password";
   let client;
@@ -24,7 +25,11 @@
     if (!session) return null;
     const response = await fetch(endpoint, { headers: { authorization: "Bearer " + session.access_token } });
     if (response.status === 401 || response.status === 403) return null;
-    if (!response.ok) throw new Error("The administration service is temporarily unavailable.");
+    if (!response.ok) {
+      const { code } = await response.json().catch(() => ({}));
+      if (code === "admin_schema_unavailable") throw new Error("The administrator database setup is incomplete.");
+      throw new Error("The administration service is temporarily unavailable.");
+    }
     return response.json();
   }
 
@@ -34,8 +39,8 @@
     return data;
   }
 
-  async function enter() {
-    const auth = await access();
+  async function enter(knownAccess) {
+    const auth = knownAccess ?? await access();
     if (!auth?.password_session) {
       await client.auth.signOut({ scope: "local" });
       if (route !== "/admin/login") location.replace("/admin/login");
@@ -59,7 +64,14 @@
   }
 
   async function beginRecovery() {
-    const code = new URL(location.href).searchParams.get("code");
+    const url = new URL(location.href);
+    const fragment = new URLSearchParams(url.hash.slice(1));
+    if (url.searchParams.has("error") || url.searchParams.has("error_code") ||
+        fragment.has("error") || fragment.has("error_code") || fragment.has("access_token")) {
+      history.replaceState(null, "", route);
+      throw new Error("This reset link is invalid or has expired. Request a new link from this page.");
+    }
+    const code = url.searchParams.get("code");
     if (!code) { screen("Reset your password", "reset"); return; }
     history.replaceState(null, "", route);
     const { data, error: failure } = await client.auth.exchangeCodeForSession(code);
@@ -91,14 +103,19 @@
     const { email, password } = Object.fromEntries(new FormData(get("login")));
     get("login").reset();
     const { error: failure } = await client.auth.signInWithPassword({ email, password });
-    if (failure) throw new Error("Sign-in failed. Check your email and password, then try again.");
+    if (failure?.code === "email_not_confirmed") throw new Error("Confirm your email address before signing in.");
+    if (failure?.code === "over_request_rate_limit" || failure?.status === 429) throw new Error("Too many sign-in attempts. Wait a moment and try again.");
+    if (failure?.code === "invalid_credentials") throw new Error("Sign-in failed. Check your email and password, then try again.");
+    if (failure) throw new Error("Supabase sign-in is temporarily unavailable. Try again shortly.");
+    let auth;
     try {
-      if (!(await access())?.password_session) throw new Error("This account does not have administrator access.");
+      auth = await access();
+      if (!auth?.password_session) throw new Error("Sign-in succeeded, but this account does not have active administrator access.");
     } catch (failure) {
       await client.auth.signOut({ scope: "local" });
       throw failure;
     }
-    await enter();
+    await enter(auth);
   });
 
   action(get("generate"), "click", async () => {
@@ -145,20 +162,30 @@
 
   action(get("reset"), "submit", async () => {
     const email = get("reset").elements.email.value;
-    const { error: failure } = await client.auth.resetPasswordForEmail(email, { redirectTo: location.origin + "/admin/reset-password" });
+    if (location.origin !== new URL(recoveryUrl).origin) {
+      location.replace(recoveryUrl);
+      return;
+    }
+    const { error: failure } = await client.auth.resetPasswordForEmail(email, { redirectTo: recoveryUrl });
     if (failure) throw new Error("A reset link could not be requested. Try again later.");
     get("reset").reset();
     status("If the account is eligible, you’ll receive a reset link by email.");
   });
 
   action(get("password"), "submit", async () => {
-    if (!recovering || !(await access())?.member) throw new Error("Request a new reset link to continue.");
-    const password = get("password").elements.password.value;
+    const assurance = await client.auth.mfa.getAuthenticatorAssuranceLevel();
+    if (!recovering || assurance.data?.currentLevel !== "aal2" || !(await access())?.member) {
+      throw new Error("Request a new reset link and verify your authenticator to continue.");
+    }
+    const { password, confirmation } = Object.fromEntries(new FormData(get("password")));
+    if (password !== confirmation) throw new Error("The passwords do not match.");
     get("password").reset();
     const { error: failure } = await client.auth.updateUser({ password });
     if (failure) throw new Error("The password could not be updated. Check the password requirements.");
-    await client.auth.signOut();
-    location.replace("/admin/login");
+    await client.auth.signOut({ scope: "global" });
+    sessionStorage.removeItem("cedille-admin");
+    sessionStorage.removeItem("cedille-admin-recovery");
+    location.replace("/admin/login?reset=success");
   });
 
   action(get("logout"), "click", async () => {
@@ -178,7 +205,7 @@
       removeItem: (name) => storageFor(name).removeItem(name),
     };
     client = window.supabase.createClient(url, key, {
-      auth: { storage, storageKey: "cedille-admin", flowType: "pkce", detectSessionInUrl: false },
+      auth: { storage, storageKey: recovery ? "cedille-admin-recovery" : "cedille-admin", flowType: "pkce", detectSessionInUrl: false },
     });
     if (recovery) {
       try { await beginRecovery(); }
@@ -189,6 +216,10 @@
       }
     } else {
       await enter();
+      if (route === "/admin/login" && new URL(location.href).searchParams.get("reset") === "success") {
+        history.replaceState(null, "", route);
+        status("Password updated. Sign in with your new password and authenticator.");
+      }
       client.auth.onAuthStateChange((event) => {
         if (event === "SIGNED_OUT" && route !== "/admin/login") location.replace("/admin/login");
       });
