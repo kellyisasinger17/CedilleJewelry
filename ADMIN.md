@@ -2,7 +2,7 @@
 
 Phase 1 adds the administration shell, password sign-in, Microsoft Authenticator-compatible TOTP, password recovery, and a server-side role check. The Owner and Administrator roles are assigned to Supabase Auth user IDs. The portal requires a current password-and-TOTP AAL2 session and an active allowlist row. Access expires after 12 hours and subsequent requests check revocation again. The server-side access check uses the signed-in user's token and the publishable key.
 
-No management tools or private business data are available in this phase. Product setup, inventory changes, publication, order fulfillment, and administrator management screens are later phases.
+See the [Phase 2 catalog guide](CATALOG.md) for the product editor, inventory adjustments, photo storage, and storefront cutover. Order fulfillment and administrator management screens are later phases.
 
 ## Supabase and Netlify
 
@@ -32,4 +32,4 @@ For a lost authenticator, an authorized Supabase project maintainer should verif
 
 ## Verification boundary
 
-The local static build and isolated PostgreSQL tests cover denied unauthenticated access, AAL1, recovery-session denial, missing factors and sessions, Owner and Administrator roles, expiry, revocation, and checkout regression. The tests use fixture credentials and inventory. Confirm live Auth behavior, password-reset delivery, Netlify headers and routes, keyboard navigation, and narrow-screen layout before closing Phase 1. Product editing, publishing, stock adjustment, and fulfillment instructions will follow the management interfaces in Phases 2 and 3.
+The local static build and isolated PostgreSQL tests cover denied unauthenticated access, AAL1, recovery-session denial, missing factors and sessions, Owner and Administrator roles, expiry, revocation, and checkout regression. The tests use fixture credentials and inventory. Confirm live Auth behavior, password-reset delivery, Netlify headers and routes, keyboard navigation, and narrow-screen layout.

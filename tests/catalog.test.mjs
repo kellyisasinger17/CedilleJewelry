@@ -1,0 +1,166 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { test } from "node:test";
+import adminProducts from "../netlify/functions/admin-products.mjs";
+import storePhoto from "../netlify/functions/store-photo.mjs";
+import storefront from "../netlify/functions/storefront.mjs";
+
+test("Peridot draft, photo, price, inventory and publication through isolated functions and PostgreSQL", async (t) => {
+  const { PGlite } = await import(process.env.PGLITE_MODULE || "@electric-sql/pglite");
+  const db = new PGlite();
+  t.after(() => db.close());
+  const actor = "10000000-0000-4000-8000-000000000001";
+  const session = "20000000-0000-4000-8000-000000000001";
+  await db.exec(`
+    create role anon; create role authenticated; create role service_role bypassrls;
+    create schema auth; create schema storage;
+    create table auth.users(id uuid primary key);
+    create table auth.sessions(id uuid primary key, user_id uuid, not_after timestamptz, created_at timestamptz default now());
+    create table auth.mfa_factors(user_id uuid, factor_type text, status text);
+    create table storage.buckets(id text primary key,name text,public boolean,file_size_limit int,allowed_mime_types text[]);
+    create table storage.objects(bucket_id text,name text);
+    alter table storage.objects enable row level security;
+    grant usage on schema storage to authenticated;
+    grant select on storage.objects to authenticated;
+    create policy broad_read on storage.objects for select to authenticated using (true);
+    create function auth.jwt() returns jsonb language sql stable as
+      'select current_setting(''request.jwt.claims'', true)::jsonb';
+    create function auth.uid() returns uuid language sql stable as
+      'select (auth.jwt()->>''sub'')::uuid';
+    insert into auth.users values ('${actor}');
+    insert into auth.sessions(id,user_id) values ('${session}','${actor}');
+    insert into auth.mfa_factors values ('${actor}','totp','verified');
+  `);
+  const migrations = ["001_storefront", "002_admin_foundation", "003_catalog", "004_import_legacy_catalog"];
+  for (const migration of [...migrations, migrations.at(-1)]) {
+    await db.exec(await readFile(new URL("../supabase/migrations/202611300" + migration + ".sql", import.meta.url), "utf8"));
+  }
+  await db.query("insert into public.store_administrators(user_id,role) values ($1,'owner')", [actor]);
+  Object.assign(process.env, {
+    SITE_URL: "https://store.example", SUPABASE_URL: "https://fixture.supabase.co",
+    SUPABASE_SECRET_KEY: "fixture-key", SUPABASE_PUBLISHABLE_KEY: "sb_publishable_fixture",
+    DYNAMIC_STOREFRONT: "true", CHECKOUT_ENABLED: "false",
+  });
+  const production = { deploy: { context: "production", published: true } };
+  let aal = "aal1";
+  const uploaded = new Map();
+  t.mock.method(globalThis, "fetch", async (url, options) => {
+    const target = new URL(url);
+    assert.equal(target.origin, "https://fixture.supabase.co");
+    const name = target.pathname.split("/").at(-1);
+    if (target.pathname.startsWith("/storage/")) {
+      assert.equal(options.headers.apikey, "fixture-key");
+      if (options.method === "POST") {
+        uploaded.set(name, options.body);
+        await db.query("insert into storage.objects values ('store-product-images',$1)", [name]);
+        return Response.json({}, { status: 201 });
+      }
+      if (options.method === "DELETE") {
+        const [key] = JSON.parse(options.body).prefixes;
+        uploaded.delete(key);
+        await db.query("delete from storage.objects where name = $1", [key]);
+        return Response.json([]);
+      }
+      return new Response(uploaded.get(name) ?? null, { status: uploaded.has(name) ? 200 : 404 });
+    }
+    const role = options.headers.apikey === "fixture-key" ? "service_role" : "authenticated";
+    const args = Object.values(JSON.parse(options.body));
+    await db.exec("set role " + role);
+    try {
+      await db.query("select set_config('request.jwt.claims', $1, false)", [
+        JSON.stringify({ sub: actor, session_id: session, aal, amr: (aal === "aal1" ? ["password"] : ["password","totp"]).map((method) => ({ method })) }),
+      ]);
+      const placeholders = args.map((_, i) => "$" + (i + 1)).join(",");
+      if (name === "store_public_products") return Response.json((await db.query("select * from public.store_public_products()")).rows);
+      const result = await db.query("select public." + name + "(" + placeholders + ") as result", args);
+      return Response.json(result.rows[0].result);
+    } catch (error) {
+      return Response.json({ code: error.code }, { status: error.code === "42501" ? 403 : 400 });
+    } finally { await db.exec("reset role"); }
+  });
+  const request = (path, options) => new Request("https://store.example" + path, options);
+  const call = (action, sku, data) => adminProducts(request("/.netlify/functions/admin-products", {
+    method: "POST", headers: { authorization: "Bearer a.b.c", "content-type": "application/json" },
+    body: JSON.stringify({ action, sku, data }),
+  }), production);
+  const listing = (path) => storefront(request(path), production);
+  const image = (key) => storePhoto(request("/.netlify/functions/store-photo?key=" + key), production);
+  const removePhoto = (key) => adminProducts(request("/.netlify/functions/admin-products?photo=" + key, {
+    method: "DELETE", headers: { authorization: "Bearer a.b.c" },
+  }), production);
+  const sku = "peridotstuds";
+  assert.equal((await call("list")).status, 403);
+  aal = "aal2";
+  assert.equal((await listing("/peridotstuds.html")).status, 404);
+  assert.equal((await (await call("list")).json()).products.length, 5);
+  const original = await (await call("get", sku)).json();
+  assert.equal(original.unit_amount, 79500);
+  assert.equal(original.images.length, 2);
+  assert.equal(original.one_of_a_kind, true);
+  assert.equal(original.available, 0);
+  assert.match(original.specifications, /10K yellow gold/);
+
+  const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+X5xkAAAAASUVORK5CYII=", "base64");
+  const upload = (body) => adminProducts(request("/.netlify/functions/admin-products?photo=new", {
+    method: "POST", headers: { authorization: "Bearer a.b.c", "content-type": "image/png" }, body,
+  }), production);
+  assert.equal((await upload("fake PNG")).status, 415);
+  const stored = await upload(png);
+  assert.equal(stored.status, 201);
+  const { key } = await stored.json();
+  assert.equal((await image(key)).status, 404);
+  await db.exec("set role authenticated");
+  assert.equal((await db.query("select * from storage.objects")).rows.length, 0);
+  await assert.rejects(db.query("select * from public.store_product_costs"), /permission denied/);
+  await db.exec("reset role");
+  const edited = { ...original, description: "Peridot fixture <script>alert(1)</script>",
+    unit_amount: 81000, images: [{ key, alt: "Peridot view" }, original.images[1]],
+    cost: { amount: 13000, notes: "private fixture cost" } };
+  assert.equal((await call("save", sku, edited)).status, 200);
+  assert.equal((await call("save", sku, edited)).status, 409);
+  assert.equal((await call("adjust", sku, { delta: 1, reason: "Fixture received" })).status, 200);
+  assert.equal((await call("adjust", sku, { delta: 1, reason: "Exceeds capacity" })).status, 400);
+  assert.equal((await call("adjust", sku, { delta: -2, reason: "Negative inventory" })).status, 400);
+  const current = await (await call("get", sku)).json();
+  assert.equal(current.history.length, 1);
+  assert.equal(current.cost.amount, 13000);
+  assert.equal((await call("publish", sku, { revision: current.revision })).status, 200);
+  const detail = await (await listing("/peridotstuds.html")).text();
+  assert.match(detail, /\$810\.00/);
+  assert.match(detail, /application\/ld\+json/);
+  assert.match(detail, /&lt;script&gt;alert/);
+  assert.match(detail, /data-store-price="81000" disabled/);
+  assert.doesNotMatch(detail, /private fixture cost|<script>alert/);
+  for (const path of ["/shop.html","/atelier.html","/sitemap.xml"]) {
+    assert.match(await (await listing(path)).text(), /peridotstuds\.html/);
+  }
+  assert.doesNotMatch(await (await listing("/botanicals.html")).text(), /peridotstuds\.html/);
+  assert.equal((await image(key)).status, 200);
+  assert.deepEqual(await (await removePhoto(key)).json(), { retained: true });
+  const reservation = await db.query("select public.store_reserve('30000000-0000-4000-8000-000000000001',$1,1,81000)", [sku]);
+  assert.ok(reservation.rows[0].store_reserve);
+  assert.equal((await (await call("get", sku)).json()).reserved, 1);
+  assert.equal((await call("adjust", sku, { delta: 1, reason: "Already held" })).status, 400);
+  assert.match(await (await listing("/peridotstuds.html")).text(), /Sold out/);
+  await db.exec("update public.store_administrators set role = 'administrator'");
+  const staff = await (await call("get", sku)).json();
+  assert.equal(staff.cost, null);
+  assert.equal((await call("save", sku, { ...edited, revision: staff.revision })).status, 403);
+  assert.equal((await call("duplicate", sku, { sku: "copy", slug: "copy", name: "Draft copy" })).status, 200);
+  const copy = await (await call("get", "copy")).json();
+  assert.equal(copy.available, 0);
+  assert.equal((await call("save", "copy", { ...copy, cost: undefined, images: [original.images[1]] })).status, 200);
+  assert.equal((await call("publish", "copy", { revision: copy.revision + 1 })).status, 200);
+  assert.match(await (await listing("/products/copy")).text(), /Draft copy/);
+  assert.match(await (await listing("/sitemap.xml")).text(), /\/products\/copy/);
+  assert.equal((await call("create", null, { sku: "new", slug: "new-product", name: "New jewelry", unit_amount: 10000 })).status, 200);
+  assert.equal((await call("unpublish", sku, { revision: staff.revision })).status, 200);
+  assert.equal((await listing("/peridotstuds.html")).status, 404);
+  assert.equal((await image(key)).status, 404);
+  assert.doesNotMatch(await (await listing("/sitemap.xml")).text(), /peridotstuds\.html/);
+  assert.equal((await call("save", sku, { ...staff, cost: undefined, images: [original.images[1]], revision: staff.revision + 1 })).status, 200);
+  assert.deepEqual(await (await removePhoto(key)).json(), { retained: false });
+  assert.equal(uploaded.has(key), false);
+  assert.equal((await call("archive", sku, { revision: staff.revision + 2 })).status, 200);
+  assert.equal((await call("publish", sku, { revision: staff.revision + 3 })).status, 400);
+});

@@ -36,7 +36,7 @@ export default async (request, context) => {
       client_reference_id: id,
       expires_at: String(Math.floor(Date.now() / 1000) + 1860),
       success_url: origin + "/thanks.html?checkout=returned",
-      cancel_url: origin + "/" + sku + ".html",
+      cancel_url: origin + (["majora", "wisteria", "olea", "fortuna", "peridotstuds"].includes(sku) ? "/" + sku + ".html" : "/shop.html"),
       "line_items[0][quantity]": String(order.quantity),
       "line_items[0][price_data][currency]": "usd",
       "line_items[0][price_data][unit_amount]": String(order.unit_amount),

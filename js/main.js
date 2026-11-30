@@ -82,7 +82,26 @@
       .map((link) => [id, Array.from(link.querySelectorAll("p")).find((p) => p.textContent.trim().startsWith("$"))])
       .filter(([, price]) => price)
   );
-  if ((preorder && productSkus.includes(sku)) || cards.length) {
+  if (preorder?.dataset.storeSku) {
+    preorder.addEventListener("click", async () => {
+      const status = document.querySelector(".store-checkout-status");
+      preorder.disabled = true;
+      status.textContent = "";
+      try {
+        const response = await fetch("/.netlify/functions/store-checkout", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ sku: preorder.dataset.storeSku, quantity: 1, expected: Number(preorder.dataset.storePrice) }),
+        });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || "Checkout is temporarily unavailable.");
+        location.assign(result.url);
+      } catch (error) {
+        status.textContent = error.message;
+        preorder.disabled = false;
+      }
+    });
+  } else if ((preorder && productSkus.includes(sku)) || cards.length) {
     const format = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
     fetch("/.netlify/functions/store-catalog")
       .then((response) => response.json())

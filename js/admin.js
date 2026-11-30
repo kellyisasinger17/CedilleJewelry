@@ -46,7 +46,8 @@
     if (auth.role) {
       if (route !== "/admin") { location.replace("/admin"); return; }
       get("role").textContent = auth.role === "owner" ? "Signed in as Owner." : "Signed in as Administrator.";
-      screen("Overview", "overview", "sidebar");
+      screen("Products", "overview", "sidebar");
+      await window.startProductAdmin(client, auth.role);
       return;
     }
     factorId = (await factors()).totp[0]?.id;
