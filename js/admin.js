@@ -11,10 +11,12 @@
   let client;
   let factorId;
   let recovering = false;
+  let recoveryHash;
+  const invalidRecovery = "This reset link is invalid, expired, or already used. Request a new link from this page.";
 
   function screen(title, ...visible) {
     get("title").textContent = title;
-    for (const name of ["login", "mfa", "reset", "password", "overview", "sidebar"]) {
+    for (const name of ["login", "mfa", "reset", "recovery-link", "password", "overview", "sidebar"]) {
       show(name, visible.includes(name));
     }
     status();
@@ -69,13 +71,27 @@
     if (url.searchParams.has("error") || url.searchParams.has("error_code") ||
         fragment.has("error") || fragment.has("error_code") || fragment.has("access_token")) {
       history.replaceState(null, "", route);
-      throw new Error("This reset link is invalid or has expired. Request a new link from this page.");
+      throw new Error(invalidRecovery);
+    }
+    if (fragment.has("token_hash")) {
+      history.replaceState(null, "", route);
+      const hash = fragment.get("token_hash");
+      if (fragment.get("type") !== "recovery" || !hash || !/^[\w-]{16,256}$/.test(hash)) {
+        throw new Error(invalidRecovery);
+      }
+      recoveryHash = hash;
+      screen("Reset your password", "recovery-link");
+      return;
     }
     const code = url.searchParams.get("code");
     if (!code) { screen("Reset your password", "reset"); return; }
     history.replaceState(null, "", route);
     const { data, error: failure } = await client.auth.exchangeCodeForSession(code);
-    if (failure || data.redirectType !== "recovery") throw new Error("This reset link is invalid or has expired. Request another link.");
+    if (failure || data.redirectType !== "recovery") throw new Error(invalidRecovery);
+    await challengeRecovery();
+  }
+
+  async function challengeRecovery() {
     const auth = await access();
     if (!auth?.member) throw new Error("This account does not have administrator access.");
     factorId = (await factors()).totp[0]?.id;
@@ -92,10 +108,14 @@
       if (!client) return;
       const button = event.submitter || element;
       button.disabled = true;
+      button.setAttribute("aria-busy", "true");
       error();
       try { await run(); }
       catch (failure) { error(failure.message); }
-      finally { button.disabled = false; }
+      finally {
+        button.disabled = false;
+        button.removeAttribute("aria-busy");
+      }
     });
   }
 
@@ -170,6 +190,30 @@
     if (failure) throw new Error("A reset link could not be requested. Try again later.");
     get("reset").reset();
     status("If the account is eligible, you’ll receive a reset link by email.");
+  });
+
+  action(get("recovery-link"), "submit", async () => {
+    if (!recoveryHash) return;
+    const token_hash = recoveryHash;
+    recoveryHash = undefined;
+    try {
+      const { data, error: failure } = await client.auth.verifyOtp({ token_hash, type: "recovery" });
+      if (failure || !data?.session) throw new Error(invalidRecovery);
+      await challengeRecovery();
+    } catch (failure) {
+      await client.auth.signOut({ scope: "local" });
+      screen("Reset your password", "reset");
+      throw failure;
+    }
+  });
+
+  get("password-visibility").addEventListener("click", () => {
+    const button = get("password-visibility");
+    const visible = button.getAttribute("aria-pressed") !== "true";
+    button.setAttribute("aria-pressed", String(visible));
+    for (const name of ["password", "confirmation"]) {
+      get("password").elements[name].type = visible ? "text" : "password";
+    }
   });
 
   action(get("password"), "submit", async () => {

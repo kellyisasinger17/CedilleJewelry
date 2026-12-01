@@ -17,6 +17,10 @@ test("recovery uses the production callback and requires enrolled TOTP and match
     getSession: async () => ({ data: { session: { access_token: "fixture" } } }),
     resetPasswordForEmail: async (email, options) => { calls.push(["email", email, options.redirectTo]); return {}; },
     exchangeCodeForSession: async (code) => { calls.push(["exchange", code]); return { data: { redirectType: "recovery" } }; },
+    verifyOtp: async ({ token_hash, type }) => {
+      calls.push(["verify-email", token_hash, type]);
+      return token_hash === "valid-fixture-token" ? { data: { session: {} } } : { error: {} };
+    },
     updateUser: async ({ password }) => { calls.push(["updated", password]); return {}; },
     signOut: async () => ({}),
     mfa: {
@@ -72,10 +76,28 @@ test("recovery uses the production callback and requires enrolled TOTP and match
     await submit("code", { code: "123456" });
     assert.deepEqual(calls.at(-1), ["totp", "enrolled-factor"]);
     assert.equal(get("password").hidden, false);
+    get("password-visibility").click();
+    assert.equal(get("password").elements.confirmation.type, "text");
+    get("password-visibility").click();
+    assert.equal(get("password").elements.confirmation.type, "password");
     await submit("password", { password: "fixture password", confirmation: "mismatch" });
     assert.match(get("error").textContent, /do not match/);
     await submit("password", { password: "fixture password", confirmation: "fixture password" });
     assert.deepEqual(calls.at(-2), ["updated", "fixture password"]);
     assert.deepEqual(calls.at(-1), ["navigate", "/admin/login?reset=success"]);
+  });
+  verified = false;
+  await page("#type=recovery&token_hash=valid-fixture-token", async (get, submit) => {
+    assert.equal(calls.some(([action]) => action === "verify-email"), false);
+    assert.equal(get("recovery-link").hidden, false);
+    await submit("recovery-link", {});
+    assert.deepEqual(calls.at(-1), ["verify-email", "valid-fixture-token", "recovery"]);
+    assert.equal(get("code").hidden, false);
+    assert.equal(get("password").hidden, true);
+  });
+  await page("#type=recovery&token_hash=expired-fixture-token", async (get, submit) => {
+    await submit("recovery-link", {});
+    assert.match(get("error").textContent, /expired, or already used/);
+    assert.equal(get("reset").hidden, false);
   });
 });

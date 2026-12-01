@@ -50,9 +50,14 @@
         <button type="submit">Send reset link</button>
         <a href="/admin/login">Back to sign-in</a>
       </form>
+      <form id="admin-recovery-link" method="post" hidden>
+        <button type="submit">Continue with password reset</button>
+        <a href="/admin/login">Back to sign-in</a>
+      </form>
       <form id="admin-password" method="post" hidden>
         <label>New password <input name="password" type="password" autocomplete="new-password" minlength="12" required></label>
         <label>Confirm new password <input name="confirmation" type="password" autocomplete="new-password" minlength="12" required></label>
+        <button type="button" id="admin-password-visibility" aria-pressed="false">Show passwords</button>
         <button type="submit">Update password</button>
       </form>
       <section id="admin-overview" hidden>
