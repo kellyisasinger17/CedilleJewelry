@@ -9,14 +9,13 @@
   const route = location.pathname.replace(/\/$/, "");
   const recovery = route === "/admin/reset-password";
   let client;
-  let factorId;
   let recovering = false;
   let recoveryHash;
   const invalidRecovery = "This reset link is invalid, expired, or already used. Request a new link from this page.";
 
   function screen(title, ...visible) {
     get("title").textContent = title;
-    for (const name of ["login", "mfa", "reset", "recovery-link", "password", "overview", "sidebar"]) {
+    for (const name of ["login", "reset", "recovery-link", "password", "overview", "sidebar"]) {
       show(name, visible.includes(name));
     }
     status();
@@ -35,34 +34,19 @@
     return response.json();
   }
 
-  async function factors() {
-    const { data, error: failure } = await client.auth.mfa.listFactors();
-    if (failure) throw new Error("Authenticator settings could not be loaded.");
-    return data;
-  }
-
   async function enter(knownAccess) {
     const auth = knownAccess ?? await access();
-    if (!auth?.password_session) {
+    if (!auth?.role) {
       await client.auth.signOut({ scope: "local" });
       if (route !== "/admin/login") location.replace("/admin/login");
       else screen("Administrator sign-in", "login");
       return;
     }
     show("logout");
-    if (auth.role) {
-      if (route !== "/admin") { location.replace("/admin"); return; }
-      get("role").textContent = auth.role === "owner" ? "Signed in as Owner." : "Signed in as Administrator.";
-      screen("Products", "overview", "sidebar");
-      await window.startProductAdmin(client, auth.role);
-      return;
-    }
-    factorId = (await factors()).totp[0]?.id;
-    const step = factorId ? "/admin/mfa/verify" : "/admin/mfa/setup";
-    if (route !== step) { location.replace(step); return; }
-    screen(factorId ? "Verify your authenticator" : "Set up your authenticator", "mfa");
-    show("enrollment", !factorId);
-    show("code", !!factorId);
+    if (route !== "/admin") { location.replace("/admin"); return; }
+    get("role").textContent = auth.role === "owner" ? "Signed in as Owner." : "Signed in as Administrator.";
+    screen("Products", "overview", "sidebar");
+    await window.startProductAdmin(client, auth.role);
   }
 
   async function beginRecovery() {
@@ -88,18 +72,17 @@
     history.replaceState(null, "", route);
     const { data, error: failure } = await client.auth.exchangeCodeForSession(code);
     if (failure || data.redirectType !== "recovery") throw new Error(invalidRecovery);
-    await challengeRecovery();
+    await openRecoveryForm();
   }
 
-  async function challengeRecovery() {
+  async function openRecoveryForm() {
     const auth = await access();
-    if (!auth?.member) throw new Error("This account does not have administrator access.");
-    factorId = (await factors()).totp[0]?.id;
-    if (!factorId) throw new Error("Contact the Owner for account recovery.");
+    if (!auth?.member || auth.password_session || auth.role) {
+      throw new Error("This reset session is unavailable for this administrator.");
+    }
     recovering = true;
     show("logout");
-    screen("Verify your authenticator to reset your password", "mfa");
-    show("code");
+    screen("Choose a new password", "password");
   }
 
   function action(element, eventName, run) {
@@ -131,53 +114,12 @@
     try {
       auth = await access();
       if (!auth?.password_session) throw new Error("Sign-in succeeded, but this account does not have active administrator access.");
+      if (!auth.role) throw new Error("Password-only authorization is unavailable. Verify the production database migration.");
     } catch (failure) {
       await client.auth.signOut({ scope: "local" });
       throw failure;
     }
     await enter(auth);
-  });
-
-  action(get("generate"), "click", async () => {
-    const auth = await access();
-    const enrolled = await factors();
-    if (!auth?.password_session || enrolled.totp.length) { await enter(); return; }
-    for (const pending of enrolled.all.filter((factor) => factor.factor_type === "totp" && factor.status === "unverified")) {
-      const { error: failure } = await client.auth.mfa.unenroll({ factorId: pending.id });
-      if (failure) throw new Error("Previous enrollment could not be cleared.");
-    }
-    const { data, error: failure } = await client.auth.mfa.enroll({
-      factorType: "totp", friendlyName: "Cédille & Co. Administration",
-    });
-    const prefix = "data:image/svg+xml;utf-8,";
-    if (failure || !data?.totp?.qr_code.startsWith(prefix)) throw new Error("Authenticator enrollment failed.");
-    factorId = data.id;
-    get("qr").src = "data:image/svg+xml," + encodeURIComponent(data.totp.qr_code.slice(prefix.length));
-    get("setup-key").textContent = data.totp.secret;
-    show("generate", false);
-    show("qr");
-    show("manual");
-    show("code");
-    get("code").elements.code.focus();
-  });
-
-  action(get("code"), "submit", async () => {
-    const { code } = Object.fromEntries(new FormData(get("code")));
-    get("code").reset();
-    const { error: failure } = await client.auth.mfa.challengeAndVerify({ factorId, code });
-    if (failure) throw new Error("The code could not be verified. Try the next six-digit code.");
-    get("qr").removeAttribute("src");
-    get("setup-key").textContent = "";
-    if (recovering) {
-      const assurance = await client.auth.mfa.getAuthenticatorAssuranceLevel();
-      if (!(await access())?.member || assurance.data?.currentLevel !== "aal2") {
-        throw new Error("An authorized MFA session is required.");
-      }
-      screen("Choose a new password", "password");
-      return;
-    }
-    if (!(await access())?.role) throw new Error("The verified session could not be authorized.");
-    await enter();
   });
 
   action(get("reset"), "submit", async () => {
@@ -199,7 +141,7 @@
     try {
       const { data, error: failure } = await client.auth.verifyOtp({ token_hash, type: "recovery" });
       if (failure || !data?.session) throw new Error(invalidRecovery);
-      await challengeRecovery();
+      await openRecoveryForm();
     } catch (failure) {
       await client.auth.signOut({ scope: "local" });
       screen("Reset your password", "reset");
@@ -217,14 +159,17 @@
   });
 
   action(get("password"), "submit", async () => {
-    const assurance = await client.auth.mfa.getAuthenticatorAssuranceLevel();
-    if (!recovering || assurance.data?.currentLevel !== "aal2" || !(await access())?.member) {
-      throw new Error("Request a new reset link and verify your authenticator to continue.");
+    const auth = recovering ? await access() : null;
+    if (!auth?.member || auth.password_session || auth.role) {
+      throw new Error("Request a new reset link to continue.");
     }
     const { password, confirmation } = Object.fromEntries(new FormData(get("password")));
     if (password !== confirmation) throw new Error("The passwords do not match.");
     get("password").reset();
     const { error: failure } = await client.auth.updateUser({ password });
+    if (failure?.code === "insufficient_aal") {
+      throw new Error("Supabase still has an authenticator registered for this account. Ask the project administrator to remove the old factor.");
+    }
     if (failure) throw new Error("The password could not be updated. Check the password requirements.");
     await client.auth.signOut({ scope: "global" });
     sessionStorage.removeItem("cedille-admin");
@@ -262,7 +207,7 @@
       await enter();
       if (route === "/admin/login" && new URL(location.href).searchParams.get("reset") === "success") {
         history.replaceState(null, "", route);
-        status("Password updated. Sign in with your new password and authenticator.");
+        status("Password updated. Sign in with your new password.");
       }
       client.auth.onAuthStateChange((event) => {
         if (event === "SIGNED_OUT" && route !== "/admin/login") location.replace("/admin/login");

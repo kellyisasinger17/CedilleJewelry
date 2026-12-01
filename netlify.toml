@@ -12,6 +12,11 @@
   status = 200
 
 [[redirects]]
+  from = "/admin/mfa/*"
+  to = "/admin"
+  status = 302
+
+[[redirects]]
   from = "/admin/*"
   to = "/admin-shell.html"
   status = 200

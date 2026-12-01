@@ -16,8 +16,6 @@
 .admin nav a { display: block; padding: .6rem; border-left: 3px solid var(--gold-text); }
 #admin-error { color: #8b1e18; }
 #admin-status:empty, #admin-error:empty { display: none; }
-#admin-qr { margin: 1rem 0; }
-#admin-setup-key { overflow-wrap: anywhere; }
 @media (min-width: 48rem) {
   .admin-layout:has(#admin-sidebar:not([hidden])) { grid-template-columns: minmax(10rem, 14rem) 1fr; }
 }

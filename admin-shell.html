@@ -33,18 +33,6 @@
         <button type="submit">Sign in</button>
         <a href="/admin/reset-password">Forgot password?</a>
       </form>
-      <section id="admin-mfa" hidden aria-label="Authenticator">
-        <div id="admin-enrollment" hidden>
-          <p>In Microsoft Authenticator, tap Add account, choose Other account, then scan this QR code.</p>
-          <button id="admin-generate" type="button">Generate QR code</button>
-          <img id="admin-qr" alt="Authenticator setup QR code" width="200" height="200" hidden>
-          <details id="admin-manual" hidden><summary>Enter a setup key manually</summary><code id="admin-setup-key"></code></details>
-        </div>
-        <form id="admin-code" method="post" hidden>
-          <label>Six-digit authenticator code <input name="code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required></label>
-          <button type="submit">Verify code</button>
-        </form>
-      </section>
       <form id="admin-reset" method="post" hidden>
         <label>Email address <input name="email" type="email" autocomplete="email" required></label>
         <button type="submit">Send reset link</button>

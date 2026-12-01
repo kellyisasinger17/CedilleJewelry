@@ -60,7 +60,7 @@ export default async (request, context) => {
   if (detail.code === "40001") return json({ error: "This product changed. Reopen it before saving." }, 409);
   if (detail.code === "23505") return json({ error: "That SKU or URL slug is already in use." }, 409);
   if (detail.code === "P0002") return json({ error: "Product not found." }, 404);
-  if (response.status === 403 || response.status === 401) return json({ error: "Administrator MFA is required." }, response.status);
+  if (response.status === 403 || response.status === 401) return json({ error: "An authorized administrator password session is required." }, response.status);
   if (response.status === 400) return json({ error: "Check the product details, photo alt text, and stock limits. Publication requires a description and photo." }, 400);
   return json({ error: "The product service is temporarily unavailable." }, 503);
 };

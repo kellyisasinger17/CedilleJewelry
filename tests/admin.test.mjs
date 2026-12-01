@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import adminAccess from "../netlify/functions/admin-access.mjs";
 
-test("administrator allowlist requires an active password and TOTP session", async (t) => {
+test("administrator allowlist grants active password sessions without a second factor", async (t) => {
   const { PGlite } = await import(process.env.PGLITE_MODULE || "@electric-sql/pglite");
   const db = new PGlite();
   t.after(() => db.close());
@@ -23,6 +23,7 @@ test("administrator allowlist requires an active password and TOTP session", asy
     insert into auth.sessions(id,user_id) values ('${session}','${id}');
   `);
   await db.exec(await readFile(new URL("../supabase/migrations/202611300002_admin_foundation.sql", import.meta.url), "utf8"));
+  await db.exec(await readFile(new URL("../supabase/migrations/202612010001_admin_password_only.sql", import.meta.url), "utf8"));
   await db.exec("set role anon");
   await assert.rejects(db.query("select public.store_admin_access()"), /permission denied/);
   await db.exec("reset role");
@@ -35,20 +36,20 @@ test("administrator allowlist requires an active password and TOTP session", asy
       return (await db.query("select public.store_admin_access() as access")).rows[0].access;
     } finally { await db.exec("reset role"); }
   };
-  assert.equal((await lookup("aal2", ["password", "totp"])).member, false);
+  assert.equal((await lookup("aal1", ["password"])).member, false);
   await db.query("insert into public.store_administrators(user_id, role) values ($1, 'owner')", [id]);
-  assert.deepEqual(await lookup("aal1", ["password"]), { member: true, password_session: true, role: null });
-  assert.equal((await lookup("aal2", ["password", "totp"])).role, null);
-  await db.query("insert into auth.mfa_factors values ($1, 'totp', 'verified')", [id]);
-  assert.equal((await lookup("aal2", ["recovery", "totp"])).role, null);
-  assert.equal((await lookup("aal2", ["password", "totp"], "missing")).member, false);
+  assert.deepEqual(await lookup("aal1", ["password"]), { member: true, password_session: true, role: "owner" });
+  assert.deepEqual(await lookup("aal1", ["recovery"]), { member: true, password_session: false, role: null });
+  assert.equal((await lookup("aal1", ["password", "recovery"])).role, null);
+  assert.equal((await lookup("aal1", ["otp"])).role, null);
+  assert.equal((await lookup("aal1", ["password"], "missing")).member, false);
   assert.equal((await lookup("aal2", ["password", "totp"])).role, "owner");
   await db.exec("update public.store_administrators set role = 'administrator'");
-  assert.equal((await lookup("aal2", ["password", "totp"])).role, "administrator");
+  assert.equal((await lookup("aal1", ["password"])).role, "administrator");
   await db.exec("update public.store_administrators set revoked_at = now()");
-  assert.equal((await lookup("aal2", ["password", "totp"])).member, false);
+  assert.equal((await lookup("aal1", ["password"])).member, false);
   await db.exec("update public.store_administrators set revoked_at = null; update auth.sessions set created_at = now() - interval '13 hours'");
-  assert.equal((await lookup("aal2", ["password", "totp"])).member, false);
+  assert.equal((await lookup("aal1", ["password"])).member, false);
 });
 
 test("Netlify access function limits context and forwards only public key plus user bearer", async (t) => {

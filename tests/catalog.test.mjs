@@ -29,12 +29,12 @@ test("Peridot draft, photo, price, inventory and publication through isolated fu
       'select (auth.jwt()->>''sub'')::uuid';
     insert into auth.users values ('${actor}');
     insert into auth.sessions(id,user_id) values ('${session}','${actor}');
-    insert into auth.mfa_factors values ('${actor}','totp','verified');
   `);
   const migrations = ["001_storefront", "002_admin_foundation", "003_catalog", "004_import_legacy_catalog"];
   for (const migration of [...migrations, migrations.at(-1)]) {
     await db.exec(await readFile(new URL("../supabase/migrations/202611300" + migration + ".sql", import.meta.url), "utf8"));
   }
+  await db.exec(await readFile(new URL("../supabase/migrations/202612010001_admin_password_only.sql", import.meta.url), "utf8"));
   await db.query("insert into public.store_administrators(user_id,role) values ($1,'owner')", [actor]);
   Object.assign(process.env, {
     SITE_URL: "https://store.example", SUPABASE_URL: "https://fixture.supabase.co",
@@ -42,7 +42,7 @@ test("Peridot draft, photo, price, inventory and publication through isolated fu
     DYNAMIC_STOREFRONT: "true", CHECKOUT_ENABLED: "false",
   });
   const production = { deploy: { context: "production", published: true } };
-  let aal = "aal1";
+  let method = "recovery";
   const uploaded = new Map();
   t.mock.method(globalThis, "fetch", async (url, options) => {
     const target = new URL(url);
@@ -68,7 +68,7 @@ test("Peridot draft, photo, price, inventory and publication through isolated fu
     await db.exec("set role " + role);
     try {
       await db.query("select set_config('request.jwt.claims', $1, false)", [
-        JSON.stringify({ sub: actor, session_id: session, aal, amr: (aal === "aal1" ? ["password"] : ["password","totp"]).map((method) => ({ method })) }),
+        JSON.stringify({ sub: actor, session_id: session, aal: "aal1", amr: [{ method }] }),
       ]);
       const placeholders = args.map((_, i) => "$" + (i + 1)).join(",");
       if (name === "store_public_products") return Response.json((await db.query("select * from public.store_public_products()")).rows);
@@ -90,7 +90,7 @@ test("Peridot draft, photo, price, inventory and publication through isolated fu
   }), production);
   const sku = "peridotstuds";
   assert.equal((await call("list")).status, 403);
-  aal = "aal2";
+  method = "password";
   assert.equal((await listing("/peridotstuds.html")).status, 404);
   assert.equal((await (await call("list")).json()).products.length, 5);
   const original = await (await call("get", sku)).json();
