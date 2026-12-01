@@ -194,6 +194,13 @@ a.collection-card:focus-visible { outline-offset:-5px; outline-color:var(--ivory
 @media (max-width:767.98px) { .about-main{padding:7rem 1rem 4.5rem}.about-layout{width:100%}.about-portrait{width:150px;height:150px;max-width:150px;margin:0}.about-copy{width:100%;margin-inline:auto;font-size:16px;line-height:1.65}.about-copy p{margin-bottom:2rem}.about-copy .aside{white-space:normal}.story-signoff{gap:1rem}.story-signoff .about-signature{margin:0!important}.values-section{margin-top:0;padding-top:0}.story-section{margin-top:4.5rem;padding-top:3rem}.values-grid{grid-template-columns:1fr}.value-card p{font-size:1.05rem} }
 .product-page { background:var(--ivory); }
 .shop-page { background:var(--ivory); }
+.bag-main { max-width:54rem; }
+.bag-items { list-style:none; padding:0; }
+.bag-item { display:flex; gap:1rem; align-items:flex-start; padding:1rem 0; border-bottom:1px solid var(--gold); }
+.bag-item img { width:clamp(4rem,18vw,7rem); aspect-ratio:1; object-fit:cover; border-radius:6px; }
+.bag-item h2 { margin:0; font-size:1.45rem; }
+.bag-item select,.bag-item button { min-height:44px; margin-inline-start:.45rem; }
+.bag-item button { color:inherit; background:transparent; border:1px solid var(--gold-text); }
 .shop-main {
   min-height:75vh;
   padding:7rem clamp(1rem,2.5vw,2.25rem) 6rem;

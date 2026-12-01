@@ -37,4 +37,8 @@
 #product-error:empty, #product-status:empty { display: none; }
 #product-preview { width: min(42rem, 90vw); max-height: 85dvh; overflow: auto; color: var(--espresso); background: var(--ivory); border: 1px solid var(--gold-text); }
 #product-preview::backdrop { background: #231409ad; }
+#orders-fields { overflow-wrap:anywhere; }
+#orders-fields dt { font-weight:700; }
+#orders-fields dd { margin:0 0 .75rem; white-space:pre-wrap; }
+#orders-error { color:#8b1e18; }
 #product-preview-content img { max-width: 15rem; margin: .5rem 0; }

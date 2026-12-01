@@ -15,7 +15,7 @@
 
   function screen(title, ...visible) {
     get("title").textContent = title;
-    for (const name of ["login", "reset", "recovery-link", "password", "overview", "sidebar"]) {
+    for (const name of ["login", "reset", "recovery-link", "password", "overview", "orders", "sidebar"]) {
       show(name, visible.includes(name));
     }
     status();
@@ -45,6 +45,14 @@
     show("logout");
     if (route !== "/admin") { location.replace("/admin"); return; }
     get("role").textContent = auth.role === "owner" ? "Signed in as Owner." : "Signed in as Administrator.";
+    show("role");
+    if (new URL(location.href).searchParams.get("section") === "orders") {
+      get("nav-products").removeAttribute("aria-current");
+      get("nav-orders").setAttribute("aria-current", "page");
+      screen("Orders", "orders", "sidebar");
+      await window.startOrderAdmin(client);
+      return;
+    }
     screen("Products", "overview", "sidebar");
     await window.startProductAdmin(client, auth.role);
   }

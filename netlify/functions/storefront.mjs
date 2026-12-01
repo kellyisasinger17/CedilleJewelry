@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { photoSource } from "../lib/product-images.mjs";
-import { checkoutEnabled, checkoutOrigin, database, isProduction } from "../lib/store.mjs";
+import { checkoutOrigin, database, isProduction } from "../lib/store.mjs";
 
 const legacy = ["majora", "wisteria", "olea", "fortuna", "peridotstuds"];
 const collections = { atelier: "The Atelier", botanicals: "Botanicals", heirloom: "Heirloom" };
@@ -48,7 +48,7 @@ function metadata(html, title, description, canonical) {
 function productMarkup(html, product, origin) {
   const images = (product.images ?? []).map((image) => ({ ...image, src: photoSource(image.key) })).filter((image) => image.src);
   const canonical = origin + publicPath(product);
-  const eligible = checkoutEnabled() && product.in_stock;
+  const eligible = product.in_stock;
   const photoMarkup = images.map((image, index) =>
     '<img src="' + escape(image.src) + '" alt="' + escape(image.alt) + '"' + (index ? ' hidden loading="lazy"' : '') + '>').join("");
   const details = product.specifications.split("\n").filter(Boolean).map((line) => "<li>" + escape(line) + "</li>").join("");
@@ -68,7 +68,7 @@ function productMarkup(html, product, origin) {
       <p class="product-price">${money(product.unit_amount)}</p>
       <p>${product.in_stock ? "In stock" : "Sold out"}</p>
       <button class="product-preorder" type="button" data-store-sku="${escape(product.sku)}"
-        data-store-price="${product.unit_amount}"${eligible ? "" : " disabled"}>Purchase</button>
+        data-store-price="${product.unit_amount}"${eligible ? "" : " disabled"}>Add to bag</button>
       <p class="store-checkout-status" role="status"></p>
       ${description}
       ${details ? "<h2>Details</h2><ul>" + details + "</ul>" : ""}

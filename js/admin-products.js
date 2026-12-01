@@ -213,7 +213,8 @@ window.startProductAdmin = async (client, role) => {
       get("cost").hidden = false;
     }
     const stock = selected.available === 0 ? "Sold out" : selected.available <= selected.low_stock ? "Low stock" : "In stock";
-    get("summary").textContent = selected.sku + " · " + stock + " · " + selected.available + " available · " + selected.reserved + " reserved";
+    get("summary").textContent = selected.sku + " · " + stock + " · " + selected.available + " available · " + selected.reserved + " reserved"
+      + (selected.sold == null ? "" : " · " + selected.sold + " sold");
     get("editor-heading").textContent = selected.name;
     get("history").replaceChildren(...selected.history.map((record) => {
       const li = document.createElement("li");

@@ -1,9 +1,14 @@
 import assert from "node:assert/strict";
+import { createHmac } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import adminProducts from "../netlify/functions/admin-products.mjs";
 import storePhoto from "../netlify/functions/store-photo.mjs";
 import storefront from "../netlify/functions/storefront.mjs";
+import checkout from "../netlify/functions/store-checkout.mjs";
+import webhook from "../netlify/functions/stripe-webhook.mjs";
+import adminOrders from "../netlify/functions/admin-orders.mjs";
+import orderMail from "../netlify/functions/order-mail.mjs";
 
 test("Peridot draft, photo, price, inventory and publication through isolated functions and PostgreSQL", async (t) => {
   const { PGlite } = await import(process.env.PGLITE_MODULE || "@electric-sql/pglite");
@@ -35,6 +40,9 @@ test("Peridot draft, photo, price, inventory and publication through isolated fu
     await db.exec(await readFile(new URL("../supabase/migrations/202611300" + migration + ".sql", import.meta.url), "utf8"));
   }
   await db.exec(await readFile(new URL("../supabase/migrations/202612010001_admin_password_only.sql", import.meta.url), "utf8"));
+  for (const migration of ["202612010002_bag_orders", "202612010003_order_mail"]) {
+    await db.exec(await readFile(new URL("../supabase/migrations/" + migration + ".sql", import.meta.url), "utf8"));
+  }
   await db.query("insert into public.store_administrators(user_id,role) values ($1,'owner')", [actor]);
   Object.assign(process.env, {
     SITE_URL: "https://store.example", SUPABASE_URL: "https://fixture.supabase.co",
@@ -44,8 +52,36 @@ test("Peridot draft, photo, price, inventory and publication through isolated fu
   const production = { deploy: { context: "production", published: true } };
   let method = "recovery";
   const uploaded = new Map();
+  let stripeCreates = 0;
+  const stripeSessions = new Map();
+  let stripeFailure = "";
+  let sent = 0;
+  let mailUnavailable = false;
+  const mailKeys = [];
   t.mock.method(globalThis, "fetch", async (url, options) => {
     const target = new URL(url);
+    if (target.origin === "https://api.stripe.com") {
+      if (target.pathname.startsWith("/v1/payment_intents/")) {
+        return Response.json({ metadata: { store_order_id: "30000000-0000-4000-8000-000000000017" } });
+      }
+      if (options.method === "GET") return Response.json(stripeSessions.get(target.pathname.split("/").at(-1)));
+      stripeCreates++;
+      assert.equal(options.body.get("line_items[0][price_data][unit_amount]"), "28500");
+      if (stripeFailure === "invalid") return Response.json({ error: { type: "invalid_request_error", param: "line_items[0]" } }, { status: 400 });
+      if (stripeFailure === "ambiguous") return Response.json({}, { status: 500 });
+      const id = "cs_fixture_" + stripeCreates;
+      const session = { id, livemode: true, status: "open", url: "https://checkout.stripe.com/c/pay/" + id };
+      stripeSessions.set(id, session);
+      return Response.json(session);
+    }
+    if (target.origin === "https://api.resend.com") {
+      assert.match(options.headers["idempotency-key"], /^paid-/);
+      assert.match(JSON.parse(options.body).subject, /Order confirmation/);
+      mailKeys.push(options.headers["idempotency-key"]);
+      if (mailUnavailable) return Response.json({}, { status: 503 });
+      sent++;
+      return Response.json({ id: "fixture-email" });
+    }
     assert.equal(target.origin, "https://fixture.supabase.co");
     const name = target.pathname.split("/").at(-1);
     if (target.pathname.startsWith("/storage/")) {
@@ -129,7 +165,7 @@ test("Peridot draft, photo, price, inventory and publication through isolated fu
   assert.match(detail, /\$810\.00/);
   assert.match(detail, /application\/ld\+json/);
   assert.match(detail, /&lt;script&gt;alert/);
-  assert.match(detail, /data-store-price="81000" disabled/);
+  assert.match(detail, /data-store-price="81000">Add to bag/);
   assert.doesNotMatch(detail, /private fixture cost|<script>alert/);
   for (const path of ["/shop.html","/atelier.html","/sitemap.xml"]) {
     assert.match(await (await listing(path)).text(), /peridotstuds\.html/);
@@ -163,4 +199,95 @@ test("Peridot draft, photo, price, inventory and publication through isolated fu
   assert.equal(uploaded.has(key), false);
   assert.equal((await call("archive", sku, { revision: staff.revision + 2 })).status, 200);
   assert.equal((await call("publish", sku, { revision: staff.revision + 3 })).status, 400);
+
+  await db.exec("update public.store_products set available=1, active=true, one_of_a_kind=true where sku in ('majora','olea')");
+  Object.assign(process.env, { STRIPE_SECRET_KEY: "rk_live_fixture", STRIPE_WEBHOOK_SECRET: "fixture-secret" });
+  const bag = [{ sku: "majora", quantity: 1, expected: 28500 }, { sku: "olea", quantity: 1, expected: 32000 }];
+  const id = (n) => "30000000-0000-4000-8000-" + String(n).padStart(12, "0");
+  const start = (n, items = bag) => checkout(request("/.netlify/functions/store-checkout", {
+    method: "POST", headers: { origin: "https://store.example", "content-type": "application/json" },
+    body: JSON.stringify({ attempt: id(n), items }),
+  }), production);
+  assert.equal((await start(10)).status, 503);
+  process.env.CHECKOUT_ENABLED = "true";
+  assert.equal((await start(11, [bag[0], { ...bag[1], expected: 1 }])).status, 400);
+  assert.equal((await start(12, [bag[0], { ...bag[1], expected: 32100 }])).status, 409);
+  assert.equal((await db.query("select available from public.store_products where sku='majora'")).rows[0].available, 1);
+  stripeFailure = "invalid";
+  assert.equal((await start(13)).status, 409);
+  assert.equal((await db.query("select available from public.store_products where sku='majora'")).rows[0].available, 1);
+  stripeFailure = "ambiguous";
+  assert.equal((await start(14)).status, 503);
+  assert.equal((await start(15)).status, 409);
+  stripeFailure = "";
+  assert.equal((await start(14)).status, 200);
+  const created = stripeCreates;
+  assert.equal((await start(14)).status, 200);
+  assert.equal(stripeCreates, created);
+  assert.equal((await (await call("get", "olea")).json()).reserved, 1);
+  const deliver = (type, eventId, object) => {
+    const raw = JSON.stringify({ id: eventId, type, livemode: true, created: 123, data: { object } });
+    const timestamp = Math.floor(Date.now() / 1000);
+    const signature = createHmac("sha256", "fixture-secret").update(timestamp + "." + raw).digest("hex");
+    return webhook(request("/.netlify/functions/stripe-webhook", {
+      method: "POST", body: raw, headers: { "stripe-signature": "t=" + timestamp + ",v1=" + signature },
+    }), production);
+  };
+  const checkoutSession = (n) => ({ id: "cs_fixture_" + stripeCreates, metadata: { store_order_id: id(n) },
+    amount_total: 60500, currency: "usd" });
+  const expired = { ...checkoutSession(14), status: "expired", payment_status: "unpaid" };
+  assert.equal((await deliver("checkout.session.expired", "evt_expired", expired)).status, 200);
+  assert.equal((await deliver("checkout.session.expired", "evt_expired", expired)).status, 200);
+  assert.equal((await start(17)).status, 200);
+  const paid = { ...checkoutSession(17), payment_status: "paid", payment_intent: "pi_fixture", customer_details: { email: "fixture@example.com", name: "Fixture" } };
+  assert.equal((await deliver("checkout.session.completed", "evt_paid_wrong", { ...paid, amount_total: 1 })).status, 503);
+  assert.equal((await deliver("checkout.session.completed", "evt_wrong_currency", { ...paid, currency: "eur" })).status, 503);
+  assert.equal((await deliver("checkout.session.completed", "evt_unpaid", { ...paid, payment_status: "unpaid" })).status, 409);
+  assert.equal((await db.query("select status from public.store_orders where id=$1", [id(17)])).rows[0].status, "reserved");
+  assert.equal((await deliver("checkout.session.completed", "evt_paid", paid)).status, 200);
+  assert.equal((await deliver("checkout.session.completed", "evt_paid", paid)).status, 200);
+  assert.equal((await start(18)).status, 409);
+  const order = (action, data = {}, authenticated = true) => adminOrders(request("/.netlify/functions/admin-orders", {
+    method: "POST", headers: authenticated ? { authorization: "Bearer a.b.c" } : {},
+    body: JSON.stringify({ action, id: id(17), data }),
+  }), production);
+  assert.equal((await order("get", {}, false)).status, 401);
+  method = "recovery";
+  assert.equal((await order("get")).status, 403);
+  method = "password";
+  const detailOrder = await (await order("get")).json();
+  assert.equal(detailOrder.amount_paid, 60500);
+  assert.equal(detailOrder.bag_items.length, 2);
+  assert.equal((await (await order("list", { search: "fixture" })).json()).length, 1);
+  Object.assign(process.env, { RESEND_API_KEY: "fixture-resend", ORDER_EMAIL_FROM: "orders@example.com", ORDER_EMAIL_ENABLED: "true" });
+  mailUnavailable = true;
+  assert.equal((await orderMail(request("/"), production)).status, 200);
+  assert.equal(sent, 0);
+  assert.equal((await (await order("get")).json()).status, "paid");
+  assert.equal((await orderMail(request("/"), production)).status, 200);
+  assert.equal(mailKeys.length, 1);
+  await db.exec("update public.store_order_mail set next_attempt_at = now() - interval '1 second' where sent_at is null");
+  mailUnavailable = false;
+  assert.equal((await orderMail(request("/"), production)).status, 200);
+  assert.equal((await orderMail(request("/"), production)).status, 200);
+  assert.equal(sent, 1);
+  assert.deepEqual(mailKeys, ["paid-" + id(17), "paid-" + id(17)]);
+  assert.equal((await order("update", { fulfillment: "shipped", carrier: "UPS", tracking: "fixture" })).status, 200);
+  assert.equal((await deliver("refund.created", "evt_refund", {
+    id: "re_fixture", amount: 28500, currency: "usd", status: "succeeded", payment_intent: "pi_fixture",
+  })).status, 200);
+  assert.equal((await (await order("get")).json()).refunds[0].amount, 28500);
+  assert.equal((await db.query("select available from public.store_products where sku='majora'")).rows[0].available, 0);
+  assert.equal((await db.query("select count(*)::int as count from public.store_order_mail")).rows[0].count, 3);
+
+  await db.exec("update public.store_products set available=1, active=true, one_of_a_kind=true where sku='wisteria'");
+  const attempts = [21, 22].map((n) => db.query("select public.store_reserve_bag($1,$2)", [
+    id(n), [{ sku: "wisteria", quantity: 1, expected: 32000 }],
+  ]));
+  const results = await Promise.allSettled(attempts);
+  assert.equal(results.filter((result) => result.status === "fulfilled").length, 1);
+  assert.equal(results.find((result) => result.status === "rejected").reason.code, "P0002");
+  assert.equal((await db.query("select available from public.store_products where sku='wisteria'")).rows[0].available, 0);
+  assert.equal((await (await call("get", "wisteria")).json()).reserved, 1);
+  assert.equal((await call("adjust", "wisteria", { delta: 1, reason: "Another unit" })).status, 400);
 });

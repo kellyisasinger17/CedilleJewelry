@@ -75,67 +75,7 @@
     panel.querySelector("p").textContent = "Thank you. Check your email for your payment receipt, or contact us if you need help with your order.";
   }
 
-  const productSkus = ["majora", "olea", "wisteria", "fortuna", "peridotstuds"];
-  const preorder = document.querySelector(".product-preorder");
-  const cards = productSkus.flatMap((id) =>
-    Array.from(document.querySelectorAll(`main a[href="${id}.html"]`))
-      .map((link) => [id, Array.from(link.querySelectorAll("p")).find((p) => p.textContent.trim().startsWith("$"))])
-      .filter(([, price]) => price)
-  );
-  if (preorder?.dataset.storeSku) {
-    preorder.addEventListener("click", async () => {
-      const status = document.querySelector(".store-checkout-status");
-      preorder.disabled = true;
-      status.textContent = "";
-      try {
-        const response = await fetch("/.netlify/functions/store-checkout", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ sku: preorder.dataset.storeSku, quantity: 1, expected: Number(preorder.dataset.storePrice) }),
-        });
-        const result = await response.json();
-        if (!response.ok) throw new Error(result.error || "Checkout is temporarily unavailable.");
-        location.assign(result.url);
-      } catch (error) {
-        status.textContent = error.message;
-        preorder.disabled = false;
-      }
-    });
-  } else if ((preorder && productSkus.includes(sku)) || cards.length) {
-    const format = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
-    fetch("/.netlify/functions/store-catalog")
-      .then((response) => response.json())
-      .then(({ enabled, products }) => {
-        const catalog = new Map(products.map((product) => [product.sku, product]));
-        for (const [id, price] of cards) {
-          if (catalog.has(id)) price.textContent = format.format(catalog.get(id).unit_amount / 100);
-        }
-        const product = catalog.get(sku);
-        if (!product || !preorder) return;
-        document.querySelector(".product-price").textContent = format.format(product.unit_amount / 100);
-        if (!enabled || !product.available) return;
-        preorder.disabled = false;
-        const status = document.createElement("p");
-        status.setAttribute("role", "status");
-        preorder.after(status);
-        preorder.addEventListener("click", async () => {
-          preorder.disabled = true;
-          status.textContent = "";
-          try {
-            const response = await fetch("/.netlify/functions/store-checkout", {
-              method: "POST",
-              headers: { "content-type": "application/json" },
-              body: JSON.stringify({ sku, quantity: 1, expected: product.unit_amount }),
-            });
-            const result = await response.json();
-            if (!response.ok) throw new Error(result.error || "Checkout is temporarily unavailable.");
-            location.assign(result.url);
-          } catch (error) {
-            status.textContent = error.message;
-            preorder.disabled = false;
-          }
-        });
-      })
-      .catch(() => {});
-  }
+  const bagScript = document.createElement("script");
+  bagScript.src = "/js/shopping-bag.js";
+  document.head.append(bagScript);
 })();

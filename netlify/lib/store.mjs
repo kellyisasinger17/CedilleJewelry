@@ -31,7 +31,10 @@ export async function database(path, body) {
     headers, method: body ? "POST" : "GET", body: body && JSON.stringify(body),
     redirect: "error", signal: AbortSignal.timeout(8000),
   });
-  if (!response.ok) throw new Error("Database request failed");
+  if (!response.ok) {
+    const detail = await response.json().catch(() => ({}));
+    throw Object.assign(new Error("Database request failed"), { code: detail.code });
+  }
   const payload = await response.text();
   return payload ? JSON.parse(payload) : null;
 }
@@ -45,6 +48,11 @@ export async function stripe(path, body, idempotencyKey) {
     headers, method: body ? "POST" : "GET", body,
     redirect: "error", signal: AbortSignal.timeout(8000),
   });
-  if (!response.ok) throw new Error("Stripe request failed");
+  if (!response.ok) {
+    const detail = await response.json().catch(() => ({}));
+    throw Object.assign(new Error("Stripe request failed"), {
+      status: response.status, type: detail.error?.type, parameter: detail.error?.param,
+    });
+  }
   return response.json();
 }

@@ -37,9 +37,14 @@ export default async (request, context) => {
         data = {
           id: object.id, currency: object.currency, amount_total: object.amount_total,
           payment_intent: object.payment_intent,
+          tax_amount: object.automatic_tax?.enabled ? object.total_details?.amount_tax : null,
+          discount_amount: object.total_details?.amount_discount ?? 0,
+          shipping_amount: object.total_details?.amount_shipping ?? 0,
           delivery: {
             shipping: object.collected_information?.shipping_details ?? object.shipping_details,
             email: object.customer_details?.email,
+            name: object.collected_information?.individual_name ?? object.customer_details?.name
+              ?? object.collected_information?.shipping_details?.name,
           },
         };
         break;

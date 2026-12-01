@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="/css/admin.css">
   <script defer src="/js/admin-supabase.js"></script>
   <script defer src="/js/admin-products.js"></script>
+  <script defer src="/js/admin-orders.js"></script>
   <script defer src="/js/admin.js"></script>
 </head>
 <body class="admin">
@@ -21,7 +22,10 @@
   <div class="admin-layout" id="admin-layout">
     <details id="admin-sidebar" hidden open>
       <summary>Navigation</summary>
-      <nav aria-label="Administration"><a href="/admin" aria-current="page">Products</a></nav>
+      <nav aria-label="Administration">
+        <a href="/admin" id="admin-nav-products" aria-current="page">Products</a>
+        <a href="/admin?section=orders" id="admin-nav-orders">Orders</a>
+      </nav>
     </details>
     <main class="admin-panel" id="admin-main" tabindex="-1">
       <h1 id="admin-title">Administration</h1>
@@ -48,8 +52,37 @@
         <button type="button" id="admin-password-visibility" aria-pressed="false">Show passwords</button>
         <button type="submit">Update password</button>
       </form>
+      <p id="admin-role" hidden></p>
+      <section id="admin-orders" hidden>
+        <p id="orders-status" role="status"></p>
+        <p id="orders-error" role="alert"></p>
+        <form id="orders-filter" class="admin-form-grid">
+          <label>Search orders <input name="search" type="search" maxlength="200"></label>
+          <label>Status <select name="status">
+            <option value="">All orders</option><option value="paid">Paid</option><option value="reserved">Reserved</option>
+            <option value="expired">Expired</option><option value="processing">Processing</option>
+            <option value="shipped">Shipped</option><option value="fulfilled">Fulfilled</option>
+          </select></label>
+          <label>Sort <select name="sort"><option value="newest">Newest first</option><option value="oldest">Oldest first</option></select></label>
+          <div class="admin-actions"><button type="submit">Apply filters</button></div>
+        </form>
+        <div class="admin-table-wrap" tabindex="0" aria-label="Orders">
+          <table class="admin-table"><thead><tr><th scope="col">Order</th><th scope="col">Customer</th><th scope="col">Payment</th><th scope="col">Fulfillment</th></tr></thead><tbody id="orders-list"></tbody></table>
+        </div>
+        <div class="admin-actions"><button type="button" id="orders-prev" disabled>Previous page</button><button type="button" id="orders-next" disabled>Next page</button></div>
+        <section id="orders-detail" aria-labelledby="orders-detail-title" hidden>
+          <h2 id="orders-detail-title" tabindex="-1">Order details</h2>
+          <dl id="orders-fields"></dl>
+          <form id="orders-update" class="admin-form-grid" hidden>
+            <label>Fulfillment <select name="fulfillment"><option value="unfulfilled">Unfulfilled</option><option value="processing">Processing</option><option value="shipped">Shipped</option><option value="fulfilled">Fulfilled</option></select></label>
+            <label>Shipping carrier <input name="carrier" maxlength="100"></label>
+            <label>Tracking number <input name="tracking" maxlength="200"></label>
+            <label class="admin-span">Private notes <textarea name="notes" maxlength="5000"></textarea></label>
+            <div class="admin-actions"><button type="submit">Save order</button></div>
+          </form>
+        </section>
+      </section>
       <section id="admin-overview" hidden>
-        <p id="admin-role"></p>
         <p id="product-status" role="status"></p>
         <p id="product-error" role="alert"></p>
         <div class="admin-catalog-controls">
