@@ -318,6 +318,23 @@ a.collection-card:focus-visible { outline-offset:-5px; outline-color:var(--ivory
   .about-copy .aside { white-space:normal; }
 }
 
+/* Mobile Safari does not reliably keep background-attachment:fixed in place.
+   Pin the artwork on its own layer so it stays behind every homepage section. */
+@media (max-width:1024px), (hover:none) and (pointer:coarse) {
+  body.home-page {
+    isolation:isolate;
+    background:var(--ivory);
+  }
+  .home-page::before {
+    content:"";
+    position:fixed;
+    inset:0;
+    z-index:-1;
+    pointer-events:none;
+    background:url("../assets/art-nouveau-background-mobile.jpg") center top/cover no-repeat;
+  }
+}
+
 @media (max-width:991.98px) {
   .navbar-toggler { min-width:44px; min-height:44px; }
   .navbar-collapse.show { max-height:calc(100dvh - 5rem); overflow-y:auto; }
