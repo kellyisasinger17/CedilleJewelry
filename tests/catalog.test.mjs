@@ -40,7 +40,7 @@ test("Peridot draft, photo, price, inventory and publication through isolated fu
     await db.exec(await readFile(new URL("../supabase/migrations/202611300" + migration + ".sql", import.meta.url), "utf8"));
   }
   await db.exec(await readFile(new URL("../supabase/migrations/202612010001_admin_password_only.sql", import.meta.url), "utf8"));
-  for (const migration of ["202612010002_bag_orders", "202612010003_order_mail"]) {
+  for (const migration of ["202612010002_bag_orders", "202612010003_order_mail", "202612010004_branded_order_mail"]) {
     await db.exec(await readFile(new URL("../supabase/migrations/" + migration + ".sql", import.meta.url), "utf8"));
   }
   await db.query("insert into public.store_administrators(user_id,role) values ($1,'owner')", [actor]);
@@ -76,7 +76,9 @@ test("Peridot draft, photo, price, inventory and publication through isolated fu
     }
     if (target.origin === "https://api.resend.com") {
       assert.match(options.headers["idempotency-key"], /^paid-/);
+      assert.equal(options.headers.authorization, "Bearer fixture-resend");
       assert.match(JSON.parse(options.body).subject, /Order confirmation/);
+      assert.match(JSON.parse(options.body).html, /Cédille &amp; Co. Jewelry/);
       mailKeys.push(options.headers["idempotency-key"]);
       if (mailUnavailable) return Response.json({}, { status: 503 });
       sent++;
@@ -259,7 +261,7 @@ test("Peridot draft, photo, price, inventory and publication through isolated fu
   assert.equal(detailOrder.amount_paid, 60500);
   assert.equal(detailOrder.bag_items.length, 2);
   assert.equal((await (await order("list", { search: "fixture" })).json()).length, 1);
-  Object.assign(process.env, { RESEND_API_KEY: "fixture-resend", ORDER_EMAIL_FROM: "orders@example.com", ORDER_EMAIL_ENABLED: "true" });
+  Object.assign(process.env, { RERESEND_API_KEY: "fixture-resend", ORDER_EMAIL_FROM: "orders@example.com", ORDER_EMAIL_ENABLED: "true" });
   mailUnavailable = true;
   assert.equal((await orderMail(request("/"), production)).status, 200);
   assert.equal(sent, 0);
@@ -290,4 +292,14 @@ test("Peridot draft, photo, price, inventory and publication through isolated fu
   assert.equal((await db.query("select available from public.store_products where sku='wisteria'")).rows[0].available, 0);
   assert.equal((await (await call("get", "wisteria")).json()).reserved, 1);
   assert.equal((await call("adjust", "wisteria", { delta: 1, reason: "Another unit" })).status, 400);
+  const held = await db.query("select id from public.store_orders where sku='wisteria' and status='reserved'");
+  const expiration = { id: "cs_wisteria_fixture", metadata: { store_order_id: held.rows[0].id },
+    status: "expired", payment_status: "unpaid", amount_total: 32000, currency: "usd",
+    customer_details: { email: "fixture@example.com" } };
+  assert.equal((await deliver("checkout.session.expired", "evt_cancel_fixture", expiration)).status, 200);
+  assert.equal((await deliver("checkout.session.expired", "evt_cancel_fixture", expiration)).status, 200);
+  const cancellation = await db.query("select payload from public.store_order_mail where id like 'canceled-%'");
+  assert.equal(cancellation.rows.length, 1);
+  assert.match(cancellation.rows[0].payload.text, /No payment was collected/);
+  assert.equal(cancellation.rows[0].payload.template_version, 1);
 });

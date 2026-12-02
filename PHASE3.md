@@ -39,7 +39,7 @@ The production Owner login is confirmed by the site owner. The Phase 3B public a
    ```
 
    Expect five non-null object names, nine new order columns, RLS enabled with both SELECT flags false on all three private tables, and the order and refund triggers. The refund trigger appears for both insert and update in the trigger view.
-4. Deploy the updated Netlify site with both gates closed. In **Production / Functions**, use `SITE_URL=https://cedilleandco.com`, the existing `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`, and live `STRIPE_SECRET_KEY`. Add `STRIPE_WEBHOOK_SECRET`, `RESEND_API_KEY`, and `ORDER_EMAIL_FROM` as described below. Redeploy after changing Functions variables. No Stripe publishable key is needed.
+4. Deploy the updated Netlify site with both gates closed. In **Production / Functions**, use `SITE_URL=https://cedilleandco.com`, the existing `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`, live `STRIPE_SECRET_KEY`, and `STRIPE_WEBHOOK_SECRET`. Keep the intentional `RERESEND_API_KEY` name and add `ORDER_EMAIL_FROM` as described below. Redeploy after changing Functions variables. No Stripe publishable key is needed.
 5. Sign in as Owner, verify Products and private photos, and open [Orders](https://cedilleandco.com/admin?section=orders). Check that anonymous order endpoint requests cannot read data, the shopping bag shows current prices for an approved in-stock product, and checkout is disabled. Verify on a narrow screen and with keyboard navigation.
 
 ## Stripe
@@ -60,9 +60,24 @@ The Checkout Session allows US shipping addresses and uses the displayed USD pri
 
 ## Transactional mail and reconciliation
 
-The production Netlify variable is currently named `RERESEND_API_KEY` (reported by the site owner). The mail worker reads `RESEND_API_KEY`; add the correctly named variable in **Production / Functions** and redeploy before verifying delivery. Keep the credential value private.
+The Phase 3C worker reads `RERESEND_API_KEY` in **Production / Functions**. Use a sending-only API key for the existing verified domain and set `ORDER_EMAIL_FROM` to the approved sender on that domain. Leave Supabase SMTP unchanged. Apply [the branded mail migration](supabase/migrations/202612010004_branded_order_mail.sql) after the bag/Orders and mail migrations, in its own SQL Editor query. It updates existing functions in place and does not change grants or create new tables. Review the [four email previews](previews/order-email.html) before enabling delivery.
 
-In Resend, use a sending-only API key for the existing verified domain. Store it as `RESEND_API_KEY` and set `ORDER_EMAIL_FROM` to the approved sender on that domain. Leave the existing Supabase SMTP configuration alone. The `order-mail` scheduled function sends queued paid, shipped, and successful refund emails independently of payment processing. It uses a stable idempotency key, leases each job, and stops automatic retries after 20 hours to stay within Resend's 24-hour deduplication window. Verify the sender and actual delivery with approved recipients before enabling `ORDER_EMAIL_ENABLED`. Avoid enabling both Stripe payment receipts and Resend confirmations if you want one payment email.
+The `order-mail` scheduled function sends paid, shipped, successful refund and expired-checkout emails independently of payment processing. An expired checkout produces cancellation mail only if Stripe captured an email address. Returning to the bag while the Checkout Session is still open does not send a cancellation. Old queued emails keep their original request format. The worker uses a stable idempotency key with a 20-hour retry window. Use Resend's `delivered@resend.dev` simulator or an explicitly approved internal recipient to verify sending, with customer delivery still disabled. Decide whether Stripe receipts or the branded confirmation will serve as the payment email.
+
+After applying the branded mail SQL, run this read-only check. All three values should be true:
+
+```sql
+select
+  strpos(coalesce(pg_get_functiondef(to_regprocedure(
+    'public.store_record_event(text,uuid,text,jsonb,bigint)'
+  )), ''), 'customer_email') > 0 as expiry_email_captured,
+  strpos(coalesce(pg_get_functiondef(to_regprocedure(
+    'public.store_queue_order_mail()'
+  )), ''), 'Checkout canceled') > 0 as cancellation_queued,
+  strpos(coalesce(pg_get_functiondef(to_regprocedure(
+    'public.store_queue_order_mail()'
+  )), ''), 'template_version') > 0 as branded_templates_versioned;
+```
 
 ```sql
 select id, created_at, stripe_session
