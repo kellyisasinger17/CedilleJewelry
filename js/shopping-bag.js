@@ -208,7 +208,11 @@
   }
   if (!status) return;
   status.tabIndex = -1;
-  refresh();
+  refresh().then(() => {
+    if (new URLSearchParams(location.search).get("checkout") === "canceled") {
+      status.textContent = "You returned from Stripe without completing checkout.";
+    }
+  });
   checkout.addEventListener("click", async () => {
     busy = true;
     checkout.disabled = true;

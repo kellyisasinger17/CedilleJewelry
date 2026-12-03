@@ -9,6 +9,16 @@ const validItem = ({ sku, quantity, expected, ...options } = {}) =>
   && Number.isInteger(quantity) && quantity >= 1 && quantity <= 5
   && Number.isInteger(expected) && expected >= 50 && expected <= 1000000;
 
+const hostedSettings = {
+  mode: "payment",
+  ui_mode: "hosted_page",
+  origin_context: "web",
+  billing_address_collection: "auto",
+  allow_promotion_codes: "false",
+  "payment_method_types[0]": "card",
+  "shipping_address_collection[allowed_countries][0]": "US",
+};
+
 export async function openBag(input, origin) {
   const { attempt, items } = input;
   if (typeof attempt !== "string" || !/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(attempt)
@@ -28,9 +38,8 @@ export async function openBag(input, origin) {
     return json({ error: "Checkout is temporarily unavailable." }, 503);
   }
   const fields = new URLSearchParams({
-    mode: "payment", "payment_method_types[0]": "card", billing_address_collection: "auto",
+    ...hostedSettings,
     "name_collection[individual][enabled]": "true",
-    "shipping_address_collection[allowed_countries][0]": "US",
     "metadata[store_order_id]": attempt, "payment_intent_data[metadata][store_order_id]": attempt,
     client_reference_id: attempt, expires_at: String(Math.floor(Date.parse(order.created_at) / 1000) + 1980),
     success_url: origin + "/thanks.html?checkout=returned",
@@ -44,7 +53,8 @@ export async function openBag(input, origin) {
     const product = prefix + "[price_data][product_data]";
     fields.set(product + "[name]", line.name);
     fields.set(product + "[metadata][sku]", line.sku);
-    if (line.description) fields.set(product + "[description]", line.description);
+    const description = (line.description || line.specifications || "").slice(0, 500);
+    if (description) fields.set(product + "[description]", description);
     const image = photoSource(line.image ?? "");
     if (image) fields.set(product + "[images][0]", origin + image);
   }
@@ -106,9 +116,7 @@ export default async (request, context) => {
     });
     if (!order?.id) return json({ error: "Price or availability changed. Refresh to try again." }, 409);
     const session = await stripe("checkout/sessions", new URLSearchParams({
-      mode: "payment",
-      "payment_method_types[0]": "card",
-      "shipping_address_collection[allowed_countries][0]": "US",
+      ...hostedSettings,
       "metadata[store_order_id]": id,
       "payment_intent_data[metadata][store_order_id]": id,
       client_reference_id: id,

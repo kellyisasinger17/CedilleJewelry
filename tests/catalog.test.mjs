@@ -68,6 +68,14 @@ test("Peridot draft, photo, price, inventory and publication through isolated fu
       }
       if (options.method === "GET") return Response.json(stripeSessions.get(target.pathname.split("/").at(-1)));
       stripeCreates++;
+      assert.equal(options.headers["stripe-version"], "2026-11-18.endive");
+      assert.equal(options.body.get("ui_mode"), "hosted_page");
+      assert.equal(options.body.get("origin_context"), "web");
+      assert.equal(options.body.get("allow_promotion_codes"), "false");
+      assert.equal(options.body.get("billing_address_collection"), "auto");
+      assert.equal(options.body.get("shipping_address_collection[allowed_countries][0]"), "US");
+      assert.equal(options.body.get("success_url"), "https://store.example/thanks.html?checkout=returned");
+      assert.equal(options.body.get("cancel_url"), "https://store.example/bag.html?checkout=canceled");
       assert.equal(options.body.get("line_items[0][price_data][unit_amount]"), "28500");
       if (stripeFailure === "invalid") return Response.json({ error: { type: "invalid_request_error", param: "line_items[0]" } }, { status: 400 });
       if (stripeFailure === "ambiguous") return Response.json({}, { status: 500 });

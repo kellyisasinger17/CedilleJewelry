@@ -12,7 +12,7 @@ test("shopping bag persists, reprices, changes quantity, and respects the checko
     const script = await readFile(new URL("../js/shopping-bag.js", import.meta.url), "utf8");
     const run = async () => {
       runInNewContext(script, {
-        window, document: window.document, localStorage: window.localStorage, location: window.location, URL,
+        window, document: window.document, localStorage: window.localStorage, location: window.location, URL, URLSearchParams,
         fetch: async () => Response.json({ enabled: false, products: [
           { sku: "olea", name: "Olea", unit_amount: 32000, available: true, limit: 2, image: "/assets/art-nouveau-background-mobile.jpg" },
         ] }),
