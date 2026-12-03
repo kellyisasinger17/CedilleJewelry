@@ -134,24 +134,76 @@
       feedback.setAttribute("role", "status");
       button.after(feedback);
     }
-    refresh().then(() => {
+    const label = button.textContent.trim();
+    const retryKey = "cedille-product-checkout:" + sku;
+    let attempt;
+    let preparing = false;
+    try { attempt = JSON.parse(sessionStorage.getItem(retryKey)); } catch {}
+    const clearAttempt = () => {
+      attempt = undefined;
+      try { sessionStorage.removeItem(retryKey); } catch {}
+    };
+    if (attempt && Date.now() - attempt.started >= 32 * 60000) clearAttempt();
+    function syncButton() {
+      if (preparing) return;
       const product = catalog.get(sku);
-      button.disabled = !product?.available;
-      if (!product) return;
-      button.textContent = product.available ? "Add to bag" : "Sold out";
-      document.querySelector(".product-price").textContent = money(product.unit_amount);
-      button.addEventListener("click", () => {
-        const item = bag.items.find((entry) => entry.sku === sku);
-        if ((item?.quantity ?? 0) >= product.limit || (!item && bag.items.length >= 10)) {
-          feedback.textContent = "Your bag has reached the available quantity or item limit.";
-          return;
+      if (product) document.querySelector(".product-price").textContent = money(product.unit_amount);
+      const available = Boolean(product?.available);
+      button.disabled = !enabled || !product || (!available && !attempt);
+      button.textContent = !product && loaded ? "Currently Unavailable"
+        : product && !available && !attempt ? (product.reserved ? "Currently Unavailable" : "Sold Out")
+          : label;
+      const availability = document.querySelector("[data-store-availability]");
+      if (availability) availability.textContent = available ? "In stock" : "";
+    }
+    async function refreshProduct() {
+      await refresh();
+      syncButton();
+    }
+    refreshProduct().then(() => {
+      if (!loaded) feedback.textContent = "Availability could not be checked. Refresh and try again.";
+      else if (catalog.get(sku)?.available && !enabled) feedback.textContent = "Checkout is currently closed.";
+    });
+    window.addEventListener("pageshow", (event) => {
+      if (!event.persisted) return;
+      preparing = false;
+      button.removeAttribute("aria-busy");
+      feedback.textContent = "";
+      refreshProduct();
+    });
+    button.addEventListener("click", async () => {
+      const product = catalog.get(sku);
+      if (preparing || button.disabled || !product) return;
+      preparing = true;
+      button.disabled = true;
+      button.textContent = "Preparing your checkout...";
+      button.setAttribute("aria-busy", "true");
+      feedback.textContent = "";
+      try {
+        if (!attempt) {
+          attempt = { started: Date.now(), payload: { attempt: crypto.randomUUID(),
+            items: [{ sku, quantity: 1, expected: product.unit_amount }] } };
+          try { sessionStorage.setItem(retryKey, JSON.stringify(attempt)); } catch {}
         }
-        if (item) item.quantity++;
-        else bag.items.push({ sku, quantity: 1, expected: product.unit_amount, name: product.name });
-        delete bag.attempt;
-        save();
-        feedback.textContent = "Added to your bag.";
-      });
+        const response = await fetch(endpoint + "store-checkout", {
+          method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(attempt.payload),
+        });
+        const result = await response.json();
+        if (!response.ok) {
+          if (result.refresh) {
+            clearAttempt();
+            await refresh();
+          }
+          throw new Error(result.error || "Checkout could not be started. Please try again.");
+        }
+        if (new URL(result.url).origin !== "https://checkout.stripe.com") throw new Error("Checkout returned an invalid link.");
+        location.assign(result.url);
+      } catch (error) {
+        preparing = false;
+        button.removeAttribute("aria-busy");
+        syncButton();
+        feedback.textContent = error.message;
+      }
     });
   }
   if (!status) return;

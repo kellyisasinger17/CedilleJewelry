@@ -4,8 +4,8 @@ import { photoSource } from "../lib/product-images.mjs";
 
 export const config = { rateLimit: { action: "rate_limit", windowLimit: 5, windowSize: 60, aggregateBy: ["ip"] } };
 
-const validItem = ({ sku, quantity, expected } = {}) =>
-  typeof sku === "string" && /^[a-z0-9-]{1,40}$/.test(sku)
+const validItem = ({ sku, quantity, expected, ...options } = {}) =>
+  Object.keys(options).length === 0 && typeof sku === "string" && /^[a-z0-9-]{1,40}$/.test(sku)
   && Number.isInteger(quantity) && quantity >= 1 && quantity <= 5
   && Number.isInteger(expected) && expected >= 50 && expected <= 1000000;
 
@@ -22,7 +22,7 @@ async function openBag(input, origin) {
     order = await database("rpc/store_reserve_bag", { p_id: attempt, p_items: normalized });
   } catch (failure) {
     if (failure.code === "P0002" || failure.code === "22023") {
-      return json({ error: "Price, stock, or your previous checkout changed. Refresh the bag before starting again.", refresh: true }, 409);
+      return json({ error: "Price, stock, or your previous checkout changed. Review availability and try again.", refresh: true }, 409);
     }
     console.error("Bag reservation failed", attempt);
     return json({ error: "Checkout is temporarily unavailable." }, 503);
@@ -61,11 +61,11 @@ async function openBag(input, origin) {
       && /^(line_items|shipping_address_collection|expires_at)/.test(failure.parameter ?? "")) {
       try {
         await database("rpc/store_release_unattached", { p_id: attempt });
-        return json({ error: "Checkout could not be started. Refresh your bag to try again.", refresh: true }, 409);
+        return json({ error: "Checkout could not be started. Please try again.", refresh: true }, 409);
       } catch { console.error("Bag release failed", attempt); }
     }
     console.error("Stripe bag session request failed", attempt);
-    return json({ error: "Checkout is temporarily unavailable. Retry this same bag shortly." }, 503);
+    return json({ error: "Checkout is temporarily unavailable. Please retry shortly." }, 503);
   }
   try {
     if (session.livemode !== true || !session.id || session.status !== "open"
@@ -96,10 +96,8 @@ export default async (request, context) => {
     return json({}, 400);
   }
   if (input && Object.hasOwn(input, "items")) return openBag(input, origin);
-  const { sku, quantity, expected } = input ?? {};
-  if (typeof sku !== "string" || !/^[a-z0-9-]{1,40}$/.test(sku)
-      || !Number.isInteger(quantity) || quantity < 1 || quantity > 5
-      || !Number.isInteger(expected) || expected < 50 || expected > 1000000) return json({}, 400);
+  if (!input || !validItem(input)) return json({}, 400);
+  const { sku, quantity, expected } = input;
 
   const id = randomUUID();
   try {

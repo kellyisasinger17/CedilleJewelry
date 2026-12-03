@@ -95,6 +95,16 @@ A cancel redirect leaves the Stripe session open. The customer can retry the sam
 
 ## Launch checklist
 
+For direct purchase buttons, apply [the checkout catalog migration](supabase/migrations/202612030002_checkout_catalog.sql) after the Phase 3D order operations migration and before deploying the new catalog function. Run this read-only SQL to verify it:
+
+```sql
+select to_regprocedure('public.store_checkout_catalog()') as checkout_catalog,
+       has_function_privilege('service_role','public.store_checkout_catalog()','EXECUTE') as server_can_execute,
+       has_function_privilege('anon','public.store_checkout_catalog()','EXECUTE') as anon_can_execute;
+```
+
+Expect a function name, `true`, and `false`. Keep public checkout closed until the live webhook, Stripe key, approved shipping regions, and tax-inclusive treatment are verified.
+
 ### Phase 3D order operations and published templates
 
 The default references are `order-confirmation` (paid), `shipping` (shipped), `refund` (successful refund), and `order-cancellation-confirmation` (explicit cancellation). The four template ID variables are optional overrides if Resend requires a resolved ID. The Owner preview calls Resend's template API, shows variables and defaults, and renders an inert sample. If the sending-only `RERESEND_API_KEY` cannot read templates, use the Resend dashboard to inspect the schema, or configure the optional server-side `RESEND_TEMPLATE_READ_API_KEY` for the Owner preview. Do not broaden the sending key or paste any key into the portal.

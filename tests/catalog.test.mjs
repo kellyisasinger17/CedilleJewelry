@@ -41,7 +41,7 @@ test("Peridot draft, photo, price, inventory and publication through isolated fu
     await db.exec(await readFile(new URL("../supabase/migrations/202611300" + migration + ".sql", import.meta.url), "utf8"));
   }
   await db.exec(await readFile(new URL("../supabase/migrations/202612010001_admin_password_only.sql", import.meta.url), "utf8"));
-  for (const migration of ["202612010002_bag_orders", "202612010003_order_mail", "202612010004_branded_order_mail", "202612030001_order_operations"]) {
+  for (const migration of ["202612010002_bag_orders", "202612010003_order_mail", "202612010004_branded_order_mail", "202612030001_order_operations", "202612030002_checkout_catalog"]) {
     await db.exec(await readFile(new URL("../supabase/migrations/" + migration + ".sql", import.meta.url), "utf8"));
   }
   await db.query("insert into public.store_administrators(user_id,role) values ($1,'owner')", [actor]);
@@ -169,7 +169,7 @@ test("Peridot draft, photo, price, inventory and publication through isolated fu
   assert.match(detail, /\$810\.00/);
   assert.match(detail, /application\/ld\+json/);
   assert.match(detail, /&lt;script&gt;alert/);
-  assert.match(detail, /data-store-price="81000">Add to bag/);
+  assert.match(detail, /data-store-sku="peridotstuds"\s+disabled>Purchase/);
   assert.doesNotMatch(detail, /private fixture cost|<script>alert/);
   for (const path of ["/shop.html","/atelier.html","/sitemap.xml"]) {
     assert.match(await (await listing(path)).text(), /peridotstuds\.html/);
@@ -181,7 +181,8 @@ test("Peridot draft, photo, price, inventory and publication through isolated fu
   assert.ok(reservation.rows[0].store_reserve);
   assert.equal((await (await call("get", sku)).json()).reserved, 1);
   assert.equal((await call("adjust", sku, { delta: 1, reason: "Already held" })).status, 400);
-  assert.match(await (await listing("/peridotstuds.html")).text(), /Sold out/);
+  assert.match(await (await listing("/peridotstuds.html")).text(), /data-store-sku="peridotstuds"\s+disabled/);
+  assert.equal((await db.query("select reserved from public.store_checkout_catalog() where sku='peridotstuds'")).rows[0].reserved, true);
   await db.exec("update public.store_administrators set role = 'administrator'");
   const staff = await (await call("get", sku)).json();
   assert.equal(staff.cost, null);
@@ -300,6 +301,7 @@ test("Peridot draft, photo, price, inventory and publication through isolated fu
   assert.equal(results.find((result) => result.status === "rejected").reason.code, "P0002");
   assert.equal((await db.query("select available from public.store_products where sku='wisteria'")).rows[0].available, 0);
   assert.equal((await (await call("get", "wisteria")).json()).reserved, 1);
+  assert.equal((await db.query("select reserved from public.store_checkout_catalog() where sku='wisteria'")).rows[0].reserved, true);
   assert.equal((await call("adjust", "wisteria", { delta: 1, reason: "Another unit" })).status, 400);
   const held = await db.query("select id from public.store_orders where sku='wisteria' and status='reserved'");
   const expiration = { id: "cs_wisteria_fixture", metadata: { store_order_id: held.rows[0].id },

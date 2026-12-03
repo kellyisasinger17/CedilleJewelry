@@ -48,7 +48,7 @@ function metadata(html, title, description, canonical) {
 function productMarkup(html, product, origin) {
   const images = (product.images ?? []).map((image) => ({ ...image, src: photoSource(image.key) })).filter((image) => image.src);
   const canonical = origin + publicPath(product);
-  const eligible = product.in_stock;
+  const purchaseLabel = html.match(/<button class="product-preorder"[^>]*>(Purchase|Pre-Order)<\/button>/)?.[1] ?? "Purchase";
   const photoMarkup = images.map((image, index) =>
     '<img src="' + escape(image.src) + '" alt="' + escape(image.alt) + '"' + (index ? ' hidden loading="lazy"' : '') + '>').join("");
   const details = product.specifications.split("\n").filter(Boolean).map((line) => "<li>" + escape(line) + "</li>").join("");
@@ -66,9 +66,9 @@ function productMarkup(html, product, origin) {
     <div class="product-copy">
       <h1>${escape(product.name)}</h1>
       <p class="product-price">${money(product.unit_amount)}</p>
-      <p>${product.in_stock ? "In stock" : "Sold out"}</p>
+      <p data-store-availability>${product.in_stock ? "In stock" : ""}</p>
       <button class="product-preorder" type="button" data-store-sku="${escape(product.sku)}"
-        data-store-price="${product.unit_amount}"${eligible ? "" : " disabled"}>Add to bag</button>
+        disabled>${purchaseLabel}</button>
       <p class="store-checkout-status" role="status"></p>
       ${description}
       ${details ? "<h2>Details</h2><ul>" + details + "</ul>" : ""}
