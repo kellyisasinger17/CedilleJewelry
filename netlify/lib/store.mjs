@@ -16,7 +16,11 @@ export function checkoutOrigin() {
 }
 
 export function checkoutEnabled() {
-  return process.env.CHECKOUT_ENABLED === "true" && !!checkoutOrigin()
+  return process.env.CHECKOUT_ENABLED === "true" && checkoutConfigured();
+}
+
+export function checkoutConfigured() {
+  return !!checkoutOrigin()
     && /^([sr]k)_live_/.test(process.env.STRIPE_SECRET_KEY ?? "")
     && !!process.env.STRIPE_WEBHOOK_SECRET && !!process.env.SUPABASE_URL && !!process.env.SUPABASE_SECRET_KEY;
 }

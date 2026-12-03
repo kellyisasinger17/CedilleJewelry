@@ -9,7 +9,7 @@ const validItem = ({ sku, quantity, expected, ...options } = {}) =>
   && Number.isInteger(quantity) && quantity >= 1 && quantity <= 5
   && Number.isInteger(expected) && expected >= 50 && expected <= 1000000;
 
-async function openBag(input, origin) {
+export async function openBag(input, origin) {
   const { attempt, items } = input;
   if (typeof attempt !== "string" || !/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(attempt)
     || !Array.isArray(items) || items.length < 1 || items.length > 10

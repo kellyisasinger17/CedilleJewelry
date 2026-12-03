@@ -105,6 +105,10 @@ select to_regprocedure('public.store_checkout_catalog()') as checkout_catalog,
 
 Expect a function name, `true`, and `false`. Keep public checkout closed until the live webhook, Stripe key, approved shipping regions, and tax-inclusive treatment are verified.
 
+For an explicitly approved controlled purchase, leave `CHECKOUT_ENABLED=false`. In Netlify **Production / Functions**, set `OWNER_CHECKOUT_ENABLED=true`, `OWNER_CHECKOUT_SKU` to one published test SKU, `OWNER_CHECKOUT_PRICE_CENTS` to its approved exact price, and `OWNER_CHECKOUT_ATTEMPT` to a fresh UUID v4 (generate locally with `node -p 'crypto.randomUUID()'`). Redeploy and sign in as Owner. Open the approved product in the admin editor and choose **Open controlled Stripe checkout**. This reserves one real unit and opens one reusable live session for that approval. Disable `OWNER_CHECKOUT_ENABLED` and redeploy when finished. Disabling the route does not expire a Stripe session already opened; expire an unused session in Stripe and let the signed webhook release the hold.
+
+For public launch, after verification and final approval, set `CHECKOUT_ENABLED=true` in Production / Functions and redeploy. Use `DYNAMIC_STOREFRONT=true` to make newly published products appear automatically. Verify an in-stock product page, a sold-out item, and a reserved item before announcing launch. Leave order email disabled until approved separately.
+
 ### Phase 3D order operations and published templates
 
 The default references are `order-confirmation` (paid), `shipping` (shipped), `refund` (successful refund), and `order-cancellation-confirmation` (explicit cancellation). The four template ID variables are optional overrides if Resend requires a resolved ID. The Owner preview calls Resend's template API, shows variables and defaults, and renders an inert sample. If the sending-only `RERESEND_API_KEY` cannot read templates, use the Resend dashboard to inspect the schema, or configure the optional server-side `RESEND_TEMPLATE_READ_API_KEY` for the Owner preview. Do not broaden the sending key or paste any key into the portal.

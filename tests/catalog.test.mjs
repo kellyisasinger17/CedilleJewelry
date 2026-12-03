@@ -6,6 +6,7 @@ import adminProducts from "../netlify/functions/admin-products.mjs";
 import storePhoto from "../netlify/functions/store-photo.mjs";
 import storefront from "../netlify/functions/storefront.mjs";
 import checkout from "../netlify/functions/store-checkout.mjs";
+import ownerCheckout from "../netlify/functions/owner-checkout.mjs";
 import webhook from "../netlify/functions/stripe-webhook.mjs";
 import adminOrders from "../netlify/functions/admin-orders.mjs";
 import orderMail from "../netlify/functions/order-mail.mjs";
@@ -328,4 +329,24 @@ test("Peridot draft, photo, price, inventory and publication through isolated fu
   assert.equal(mailHistory.templates.paid, "published-fixture");
   assert.equal(mailHistory.history.find((job) => job.email_type === "paid").resend_message_id, "fixture-email");
   assert.equal(mailHistory.history.find((job) => job.email_type === "paid").attempt_history.length, 2);
+
+  Object.assign(process.env, { CHECKOUT_ENABLED: "false", OWNER_CHECKOUT_ENABLED: "true", OWNER_CHECKOUT_SKU: "majora",
+    OWNER_CHECKOUT_PRICE_CENTS: "28500", OWNER_CHECKOUT_ATTEMPT: id(31) });
+  await db.exec("update public.store_products set available=1 where sku='majora'");
+  const controlled = (expected, authorization) => ownerCheckout(request("/.netlify/functions/owner-checkout", {
+    method: "POST", headers: { origin: "https://store.example", "content-type": "application/json",
+      ...(authorization ? { authorization } : {}) },
+    body: JSON.stringify({ sku: "majora", expected }),
+  }), production);
+  assert.equal((await controlled(28500)).status, 401);
+  assert.equal((await controlled(100, "Bearer a.b.c")).status, 409);
+  await db.exec("update public.store_administrators set role='administrator'");
+  assert.equal((await controlled(28500, "Bearer a.b.c")).status, 403);
+  await db.exec("update public.store_administrators set role='owner'");
+  assert.equal((await start(32)).status, 503);
+  const beforeControlled = stripeCreates;
+  assert.equal((await controlled(28500, "Bearer a.b.c")).status, 200);
+  assert.equal((await controlled(28500, "Bearer a.b.c")).status, 200);
+  assert.equal(stripeCreates, beforeControlled + 1);
+  assert.equal((await db.query("select available from public.store_products where sku='majora'")).rows[0].available, 0);
 });

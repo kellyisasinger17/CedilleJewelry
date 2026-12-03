@@ -66,6 +66,9 @@ window.startProductAdmin = async (client, role) => {
     get("publish").disabled = !selected || selected.active || selected.archived || dirty;
     get("unpublish").disabled = !selected?.active;
     get("archive").disabled = !selected || selected.archived;
+    const controlledCheckout = get("owner-checkout");
+    controlledCheckout.hidden = role !== "owner";
+    controlledCheckout.disabled = !selected?.active || selected.archived || dirty;
   }
 
   function renderList() {
@@ -283,6 +286,21 @@ window.startProductAdmin = async (client, role) => {
       changePhotos();
     }
     return "Photos copied to private storage. Save changes to apply them.";
+  });
+
+  action(get("owner-checkout"), "click", async () => {
+    if (!selected?.active || dirty || !confirm("Open live Stripe Checkout for one unit of " +
+      selected.name + " at " + currency.format(selected.unit_amount / 100) + "? This reserves real inventory.")) return;
+    const { data: { session } } = await client.auth.getSession();
+    if (!session) throw new Error("Sign in again to continue.");
+    const response = await fetch("/.netlify/functions/owner-checkout", {
+      method: "POST", headers: { "content-type": "application/json", authorization: "Bearer " + session.access_token },
+      body: JSON.stringify({ sku: selected.sku, expected: selected.unit_amount }),
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || "Controlled checkout is unavailable.");
+    if (new URL(result.url).origin !== "https://checkout.stripe.com") throw new Error("Checkout returned an invalid link.");
+    location.assign(result.url);
   });
 
   for (const operation of ["publish", "unpublish", "archive"]) {
