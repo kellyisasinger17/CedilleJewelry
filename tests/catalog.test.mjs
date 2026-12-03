@@ -9,6 +9,7 @@ import checkout from "../netlify/functions/store-checkout.mjs";
 import webhook from "../netlify/functions/stripe-webhook.mjs";
 import adminOrders from "../netlify/functions/admin-orders.mjs";
 import orderMail from "../netlify/functions/order-mail.mjs";
+import adminOrderMail from "../netlify/functions/admin-order-mail.mjs";
 
 test("Peridot draft, photo, price, inventory and publication through isolated functions and PostgreSQL", async (t) => {
   const { PGlite } = await import(process.env.PGLITE_MODULE || "@electric-sql/pglite");
@@ -40,7 +41,7 @@ test("Peridot draft, photo, price, inventory and publication through isolated fu
     await db.exec(await readFile(new URL("../supabase/migrations/202611300" + migration + ".sql", import.meta.url), "utf8"));
   }
   await db.exec(await readFile(new URL("../supabase/migrations/202612010001_admin_password_only.sql", import.meta.url), "utf8"));
-  for (const migration of ["202612010002_bag_orders", "202612010003_order_mail", "202612010004_branded_order_mail"]) {
+  for (const migration of ["202612010002_bag_orders", "202612010003_order_mail", "202612010004_branded_order_mail", "202612030001_order_operations"]) {
     await db.exec(await readFile(new URL("../supabase/migrations/" + migration + ".sql", import.meta.url), "utf8"));
   }
   await db.query("insert into public.store_administrators(user_id,role) values ($1,'owner')", [actor]);
@@ -77,8 +78,9 @@ test("Peridot draft, photo, price, inventory and publication through isolated fu
     if (target.origin === "https://api.resend.com") {
       assert.match(options.headers["idempotency-key"], /^paid-/);
       assert.equal(options.headers.authorization, "Bearer fixture-resend");
-      assert.match(JSON.parse(options.body).subject, /Order confirmation/);
-      assert.match(JSON.parse(options.body).html, /Cédille &amp; Co. Jewelry/);
+      assert.deepEqual(JSON.parse(options.body).template, {
+        id: "published-fixture", variables: { EXAMPLE_REFERENCE: "30000000-0000-4000-8000-000000000017" },
+      });
       mailKeys.push(options.headers["idempotency-key"]);
       if (mailUnavailable) return Response.json({}, { status: 503 });
       sent++;
@@ -249,9 +251,9 @@ test("Peridot draft, photo, price, inventory and publication through isolated fu
   assert.equal((await deliver("checkout.session.completed", "evt_paid", paid)).status, 200);
   assert.equal((await deliver("checkout.session.completed", "evt_paid", paid)).status, 200);
   assert.equal((await start(18)).status, 409);
-  const order = (action, data = {}, authenticated = true) => adminOrders(request("/.netlify/functions/admin-orders", {
+  const order = (action, data = {}, authenticated = true, orderId = id(17)) => adminOrders(request("/.netlify/functions/admin-orders", {
     method: "POST", headers: authenticated ? { authorization: "Bearer a.b.c" } : {},
-    body: JSON.stringify({ action, id: id(17), data }),
+    body: JSON.stringify({ action, id: orderId, data }),
   }), production);
   assert.equal((await order("get", {}, false)).status, 401);
   method = "recovery";
@@ -261,7 +263,8 @@ test("Peridot draft, photo, price, inventory and publication through isolated fu
   assert.equal(detailOrder.amount_paid, 60500);
   assert.equal(detailOrder.bag_items.length, 2);
   assert.equal((await (await order("list", { search: "fixture" })).json()).length, 1);
-  Object.assign(process.env, { RERESEND_API_KEY: "fixture-resend", ORDER_EMAIL_FROM: "orders@example.com", ORDER_EMAIL_ENABLED: "true" });
+  Object.assign(process.env, { RERESEND_API_KEY: "fixture-resend", ORDER_EMAIL_FROM: "orders@example.com", ORDER_EMAIL_ENABLED: "true",
+    RESEND_ORDER_TEMPLATE_ID: "published-fixture", ORDER_EMAIL_TEMPLATE_MAP: '{"paid":{"EXAMPLE_REFERENCE":"order_number"}}' });
   mailUnavailable = true;
   assert.equal((await orderMail(request("/"), production)).status, 200);
   assert.equal(sent, 0);
@@ -274,7 +277,13 @@ test("Peridot draft, photo, price, inventory and publication through isolated fu
   assert.equal((await orderMail(request("/"), production)).status, 200);
   assert.equal(sent, 1);
   assert.deepEqual(mailKeys, ["paid-" + id(17), "paid-" + id(17)]);
-  assert.equal((await order("update", { fulfillment: "shipped", carrier: "UPS", tracking: "fixture" })).status, 200);
+  assert.equal(detailOrder.bag_items[0].collection, "botanicals");
+  assert.equal((await order("update", { fulfillment: "shipped", carrier: "UPS", tracking: "fixture" })).status, 400);
+  for (const fulfillment of ["processing", "ready_to_ship", "shipped", "delivered"]) {
+    assert.equal((await order("update", { fulfillment, carrier: "UPS", tracking: "fixture",
+      tracking_url: "https://www.ups.com/track?tracknum=fixture" })).status, 200);
+  }
+  assert.equal((await order("cancel", { confirmed: true })).status, 400);
   assert.equal((await deliver("refund.created", "evt_refund", {
     id: "re_fixture", amount: 28500, currency: "usd", status: "succeeded", payment_intent: "pi_fixture",
   })).status, 200);
@@ -298,8 +307,23 @@ test("Peridot draft, photo, price, inventory and publication through isolated fu
     customer_details: { email: "fixture@example.com" } };
   assert.equal((await deliver("checkout.session.expired", "evt_cancel_fixture", expiration)).status, 200);
   assert.equal((await deliver("checkout.session.expired", "evt_cancel_fixture", expiration)).status, 200);
+  assert.equal((await db.query("select count(*)::int as n from public.store_order_mail where email_type='canceled'")).rows[0].n, 0);
+  assert.equal((await order("cancel", { confirmed: false }, true, held.rows[0].id)).status, 400);
+  assert.equal((await order("cancel", { confirmed: true, reason: "Requested", notes: "Private" }, true, held.rows[0].id)).status, 200);
+  assert.equal((await order("cancel", { confirmed: true }, true, held.rows[0].id)).status, 200);
   const cancellation = await db.query("select payload from public.store_order_mail where id like 'canceled-%'");
   assert.equal(cancellation.rows.length, 1);
-  assert.match(cancellation.rows[0].payload.text, /No payment was collected/);
-  assert.equal(cancellation.rows[0].payload.template_version, 1);
+  assert.match(cancellation.rows[0].payload.text, /Requested/);
+  assert.doesNotMatch(cancellation.rows[0].payload.text, /Private/);
+  assert.equal(cancellation.rows[0].payload.template_version, 2);
+  const mailAdmin = (authorization) => adminOrderMail(request("/.netlify/functions/admin-order-mail", {
+    method: "POST", headers: authorization ? { authorization } : {}, body: JSON.stringify({ action: "list" }),
+  }), production);
+  assert.equal((await mailAdmin()).status, 401);
+  assert.equal((await mailAdmin("Bearer a.b.c")).status, 403);
+  await db.exec("update public.store_administrators set role='owner'");
+  const mailHistory = await (await mailAdmin("Bearer a.b.c")).json();
+  assert.equal(mailHistory.templates.paid, "published-fixture");
+  assert.equal(mailHistory.history.find((job) => job.email_type === "paid").resend_message_id, "fixture-email");
+  assert.equal(mailHistory.history.find((job) => job.email_type === "paid").attempt_history.length, 2);
 });

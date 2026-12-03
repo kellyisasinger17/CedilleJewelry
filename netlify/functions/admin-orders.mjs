@@ -13,8 +13,8 @@ export default async (request, context) => {
     input = JSON.parse(body);
   } catch { return json({}, 400); }
   const { action, id, data } = input ?? {};
-  if (!["list", "get", "update"].includes(action)
-    || (action !== "list" && !/^[a-f0-9-]{36}$/i.test(id ?? ""))) return json({}, 400);
+  if (!["list", "export", "metrics", "get", "update", "cancel"].includes(action)
+    || (["get", "update", "cancel"].includes(action) && !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id ?? ""))) return json({}, 400);
   const response = await adminRpc(request, "store_manage_order", { p_action: action, p_id: id ?? null, p_data: data ?? {} });
   if (response.ok) return json(await response.json());
   const detail = await response.json().catch(() => ({}));

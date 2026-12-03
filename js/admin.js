@@ -15,7 +15,7 @@
 
   function screen(title, ...visible) {
     get("title").textContent = title;
-    for (const name of ["login", "reset", "recovery-link", "password", "overview", "orders", "sidebar"]) {
+    for (const name of ["login", "reset", "recovery-link", "password", "overview", "orders", "email", "sidebar"]) {
       show(name, visible.includes(name));
     }
     status();
@@ -46,7 +46,16 @@
     if (route !== "/admin") { location.replace("/admin"); return; }
     get("role").textContent = auth.role === "owner" ? "Signed in as Owner." : "Signed in as Administrator.";
     show("role");
-    if (new URL(location.href).searchParams.get("section") === "orders") {
+    const section = new URL(location.href).searchParams.get("section");
+    show("nav-email", auth.role === "owner");
+    if (section === "email" && auth.role === "owner") {
+      get("nav-products").removeAttribute("aria-current");
+      get("nav-email").setAttribute("aria-current", "page");
+      screen("Email templates", "email", "sidebar");
+      await window.startOrderMailAdmin(client);
+      return;
+    }
+    if (section === "orders") {
       get("nav-products").removeAttribute("aria-current");
       get("nav-orders").setAttribute("aria-current", "page");
       screen("Orders", "orders", "sidebar");

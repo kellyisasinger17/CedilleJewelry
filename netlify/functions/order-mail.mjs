@@ -1,5 +1,5 @@
 import { database, isProduction, json } from "../lib/store.mjs";
-import { renderOrderEmail } from "../lib/order-email-template.mjs";
+import { buildTemplateRequest, sendTemplate } from "../lib/resend-templates.mjs";
 
 export const config = { schedule: "*/5 * * * *" };
 
@@ -9,19 +9,19 @@ export default async (_request, context) => {
   if (!isProduction(context) || process.env.ORDER_EMAIL_ENABLED !== "true" || !key || !from) return json({});
   try {
     const batch = await database("rpc/store_claim_order_mail", {});
-    await Promise.all(batch.map(async ({ id, payload, attempts }) => {
+    await Promise.all(batch.map(async ({ id, payload, attempts, provider_request }) => {
       try {
-        const response = await fetch("https://api.resend.com/emails", {
-          method: "POST", redirect: "error", signal: AbortSignal.timeout(8000),
-          headers: { authorization: "Bearer " + key, "content-type": "application/json", "idempotency-key": id },
-          body: JSON.stringify({
-            from, to: [payload.email], subject: "Cédille & Co. | " + payload.subject, text: payload.text,
-            ...(payload.template_version === 1 ? { html: renderOrderEmail(payload) } : {}),
-          }),
+        const type = id.startsWith("refund-") ? "refund" : id.split("-")[0];
+        const body = provider_request ?? await database("rpc/store_prepare_mail", {
+          p_id: id, p_attempt: attempts, p_request: buildTemplateRequest(type, payload.fields, payload.email),
         });
-        if (!response.ok) throw new Error("Send failed");
-        await database("rpc/store_mark_order_mail", { p_id: id, p_attempt: attempts });
-      } catch {
+        if (!body) return;
+        const messageId = await sendTemplate(body, id);
+        await database("rpc/store_record_mail_result", { p_id: id, p_attempt: attempts, p_message_id: messageId, p_failure: null });
+      } catch (failure) {
+        const code = /^[a-z0-9_]{1,70}$/.test(failure.message ?? "") ? failure.message : "delivery_unconfirmed";
+        await database("rpc/store_record_mail_result", { p_id: id, p_attempt: attempts, p_message_id: null, p_failure: code })
+          .catch(() => {});
         console.error("Order email delivery deferred", id);
       }
     }));

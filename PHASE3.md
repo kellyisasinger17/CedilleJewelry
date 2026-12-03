@@ -95,6 +95,33 @@ A cancel redirect leaves the Stripe session open. The customer can retry the sam
 
 ## Launch checklist
 
+### Phase 3D order operations and published templates
+
+The default references are `order-confirmation` (paid), `shipping` (shipped), `refund` (successful refund), and `order-cancellation-confirmation` (explicit cancellation). The four template ID variables are optional overrides if Resend requires a resolved ID. The Owner preview calls Resend's template API, shows variables and defaults, and renders an inert sample. If the sending-only `RERESEND_API_KEY` cannot read templates, use the Resend dashboard to inspect the schema, or configure the optional server-side `RESEND_TEMPLATE_READ_API_KEY` for the Owner preview. Do not broaden the sending key or paste any key into the portal.
+
+Keep `CHECKOUT_ENABLED=false` and `ORDER_EMAIL_ENABLED=false`. After verifying migrations 002, 003, and 004, run the complete [Phase 3D migration](supabase/migrations/202612030001_order_operations.sql) in a new production SQL Editor query. Deploy the new Netlify code only after the SQL succeeds. This migration extends the existing private orders and mail tables and retires old unsent expiry notices. Previously queued non-template messages remain private and require reconciliation in Resend before any manual send.
+
+```sql
+select to_regclass('public.store_order_history') as history,
+       to_regprocedure('public.store_manage_order_mail(text,text)') as mail_tools,
+       to_regprocedure('public.store_record_mail_result(text,integer,text,text)') as mail_results;
+
+select c.relname, c.relrowsecurity,
+       has_table_privilege('anon', c.oid, 'SELECT') as anonymous_read,
+       has_table_privilege('authenticated', c.oid, 'SELECT') as authenticated_direct_read
+from pg_class c
+join pg_namespace n on n.oid=c.relnamespace
+where n.nspname='public' and c.relname in ('store_orders','store_order_mail','store_order_history');
+```
+
+Expect three present objects, RLS enabled on all three tables, and no direct anonymous or authenticated table reads. Use an Owner session to open Orders and Email templates after deploying.
+
+Use the four Resend template IDs or aliases in `RESEND_ORDER_TEMPLATE_ID`, `RESEND_SHIPPING_TEMPLATE_ID`, `RESEND_REFUND_TEMPLATE_ID`, and `RESEND_CANCELLATION_TEMPLATE_ID`. Set `ORDER_EMAIL_TEMPLATE_MAP` to JSON mapping each published variable name to its matching field. Its outer keys are `paid`, `shipped`, `refund`, and `canceled`. For example, `{"paid":{"ACTUAL_REFERENCE_NAME":"order_number"}}` is a syntax example and the placeholder must be replaced. Use an empty object for a template verified to require no variables. Keep `RERESEND_API_KEY` and `ORDER_EMAIL_FROM` in Production / Functions, and set `ORDER_EMAIL_TEST_TO` to one approved internal address or `delivered@resend.dev`. Test sends are explicitly initiated by an Owner and labeled TEST.
+
+The available mapping fields are listed in [the adapter](netlify/lib/resend-templates.mjs). Confirm required fields and defaults in Resend before enabling sends. The Orders portal links to the published Resend preview and shows sample data. The legacy local HTML samples above are not the approved Resend designs. The template API accepts strings and numbers. Multi-item orders use one plain-text item summary, and one optional image URL is available if that image is publicly accessible. Let approved templates supply optional defaults or separate layouts for their conditional sections. The portal stores Resend acceptance, not inbox delivery. Use the Resend dashboard for delivered, bounced, or delayed status.
+
+Cancellation requires confirmation and is available for an already expired unpaid reservation or an unshipped paid order. To cancel an open unpaid reservation, first expire its Stripe Checkout Session in Stripe and wait for the signed expiry event to release stock. Expiry itself sends no cancellation email. Canceling a paid order neither issues a refund nor changes sellable inventory. Review remaining net payment in Stripe. Confirm shipment only after the package is in the carrier's hands. Labels are purchased manually.
+
 - [ ] Apply and verify both SQL files, then deploy with checkout and mail closed.
 - [ ] Confirm live Owner access, authorized product editing logic, published catalog and private images, bag layout, and Orders privacy with approved records.
 - [ ] Verify the live restricted Stripe key, destination subscriptions, signature handling and scheduled mail configuration.

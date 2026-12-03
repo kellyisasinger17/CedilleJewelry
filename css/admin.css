@@ -41,4 +41,13 @@
 #orders-fields dt { font-weight:700; }
 #orders-fields dd { margin:0 0 .75rem; white-space:pre-wrap; }
 #orders-error { color:#8b1e18; }
+#orders-metrics { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
+#orders-metrics dt { text-transform:capitalize; }
+#email-sample { white-space:pre-wrap; overflow-wrap:anywhere; }
+#email-preview-frame { width:100%; min-height:24rem; border:1px solid #a58754; pointer-events:none; }
+@media print {
+  body.printing-order > :not(#packing-slip) { display:none !important; }
+  body.printing-order #packing-slip { display:block !important; color:#000; background:#fff; }
+  #packing-slip p { white-space:pre-wrap; break-inside:avoid; }
+}
 #product-preview-content img { max-width: 15rem; margin: .5rem 0; }

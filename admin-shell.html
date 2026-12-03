@@ -11,6 +11,7 @@
   <script defer src="/js/admin-supabase.js"></script>
   <script defer src="/js/admin-products.js"></script>
   <script defer src="/js/admin-orders.js"></script>
+  <script defer src="/js/admin-order-mail.js"></script>
   <script defer src="/js/admin.js"></script>
 </head>
 <body class="admin">
@@ -25,6 +26,7 @@
       <nav aria-label="Administration">
         <a href="/admin" id="admin-nav-products" aria-current="page">Products</a>
         <a href="/admin?section=orders" id="admin-nav-orders">Orders</a>
+        <a href="/admin?section=email" id="admin-nav-email" hidden>Email templates</a>
       </nav>
     </details>
     <main class="admin-panel" id="admin-main" tabindex="-1">
@@ -53,32 +55,56 @@
         <button type="submit">Update password</button>
       </form>
       <p id="admin-role" hidden></p>
+      <section id="admin-email" hidden>
+        <p id="email-status" role="status"></p><p id="email-error" role="alert"></p>
+        <p><a href="https://resend.com/templates" target="_blank" rel="noopener noreferrer">Preview published designs in Resend</a></p>
+        <ul id="email-templates"></ul>
+        <section id="email-preview" hidden aria-labelledby="email-preview-title">
+          <h2 id="email-preview-title">Published template preview</h2>
+          <ul id="email-preview-variables"></ul>
+          <iframe id="email-preview-frame" title="Published email preview" sandbox tabindex="-1" inert></iframe>
+        </section>
+        <details><summary>Sample data</summary><pre id="email-sample"></pre></details>
+        <h2>Recent transactional emails</h2><ul id="email-history"></ul>
+      </section>
       <section id="admin-orders" hidden>
         <p id="orders-status" role="status"></p>
         <p id="orders-error" role="alert"></p>
+        <dl id="orders-metrics"></dl>
         <form id="orders-filter" class="admin-form-grid">
           <label>Search orders <input name="search" type="search" maxlength="200"></label>
           <label>Status <select name="status">
-            <option value="">All orders</option><option value="paid">Paid</option><option value="reserved">Reserved</option>
-            <option value="expired">Expired</option><option value="processing">Processing</option>
-            <option value="shipped">Shipped</option><option value="fulfilled">Fulfilled</option>
+            <option value="">All fulfillment states</option><option value="unfulfilled">Unfulfilled</option>
+            <option value="processing">Processing</option><option value="ready_to_ship">Ready to ship</option>
+            <option value="shipped">Shipped</option><option value="delivered">Delivered</option><option value="canceled">Canceled</option>
           </select></label>
+          <label>Payment <select name="payment"><option value="">All payment states</option><option value="pending">Pending</option><option value="paid">Paid</option><option value="failed">Failed or expired</option><option value="partially_refunded">Partially refunded</option><option value="refunded">Refunded</option></select></label>
+          <label>From date <input name="from" type="date"></label>
+          <label>Through date <input name="to" type="date"></label>
+          <label>Product SKU <input name="product" maxlength="40"></label>
           <label>Sort <select name="sort"><option value="newest">Newest first</option><option value="oldest">Oldest first</option></select></label>
-          <div class="admin-actions"><button type="submit">Apply filters</button></div>
+          <div class="admin-actions"><button type="submit">Apply filters</button><button id="orders-export" type="button">Export filtered CSV</button></div>
         </form>
         <div class="admin-table-wrap" tabindex="0" aria-label="Orders">
-          <table class="admin-table"><thead><tr><th scope="col">Order</th><th scope="col">Customer</th><th scope="col">Payment</th><th scope="col">Fulfillment</th></tr></thead><tbody id="orders-list"></tbody></table>
+          <table class="admin-table"><thead><tr><th scope="col">Order</th><th scope="col">Customer</th><th scope="col">Items</th><th scope="col">Paid total</th><th scope="col">Payment</th><th scope="col">Fulfillment</th><th scope="col">Shipping</th></tr></thead><tbody id="orders-list"></tbody></table>
         </div>
         <div class="admin-actions"><button type="button" id="orders-prev" disabled>Previous page</button><button type="button" id="orders-next" disabled>Next page</button></div>
         <section id="orders-detail" aria-labelledby="orders-detail-title" hidden>
           <h2 id="orders-detail-title" tabindex="-1">Order details</h2>
           <dl id="orders-fields"></dl>
+          <div class="admin-actions"><button id="orders-copy" type="button">Copy shipping address</button><button id="orders-print" type="button">Print packing slip</button></div>
           <form id="orders-update" class="admin-form-grid" hidden>
-            <label>Fulfillment <select name="fulfillment"><option value="unfulfilled">Unfulfilled</option><option value="processing">Processing</option><option value="shipped">Shipped</option><option value="fulfilled">Fulfilled</option></select></label>
-            <label>Shipping carrier <input name="carrier" maxlength="100"></label>
+            <label>Fulfillment <select name="fulfillment"><option value="unfulfilled">Unfulfilled</option><option value="processing">Processing</option><option value="ready_to_ship">Ready to ship</option><option value="shipped">Shipped</option><option value="delivered">Delivered</option><option value="fulfilled">Delivered (legacy)</option></select></label>
+            <label>Shipping carrier <input name="carrier" list="order-carriers" maxlength="100"><datalist id="order-carriers"><option value="USPS"><option value="UPS"><option value="FedEx"></datalist></label>
             <label>Tracking number <input name="tracking" maxlength="200"></label>
+            <label>Tracking URL <input name="tracking_url" type="url" maxlength="500"></label>
             <label class="admin-span">Private notes <textarea name="notes" maxlength="5000"></textarea></label>
             <div class="admin-actions"><button type="submit">Save order</button></div>
+          </form>
+          <form id="orders-cancel" class="admin-form-grid" hidden>
+            <label>Customer-visible cancellation reason <input name="reason" maxlength="500"></label>
+            <label>Private cancellation note <textarea name="notes" maxlength="5000"></textarea></label>
+            <div class="admin-actions"><button type="submit">Cancel order</button></div>
           </form>
         </section>
       </section>
@@ -150,5 +176,6 @@
       </section>
     </main>
   </div>
+  <section id="packing-slip" hidden></section>
 </body>
 </html>
