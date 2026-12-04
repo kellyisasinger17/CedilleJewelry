@@ -9,9 +9,11 @@
   <link rel="stylesheet" href="/css/style.css">
   <link rel="stylesheet" href="/css/admin.css">
   <script defer src="/js/admin-supabase.js"></script>
+  <script defer src="/js/admin-profitability.js"></script>
   <script defer src="/js/admin-products.js"></script>
   <script defer src="/js/admin-orders.js"></script>
   <script defer src="/js/admin-order-mail.js"></script>
+  <script defer src="/js/admin-inventory-valuation.js"></script>
   <script defer src="/js/admin.js"></script>
 </head>
 <body class="admin">
@@ -27,6 +29,7 @@
         <a href="/admin" id="admin-nav-products" aria-current="page">Products</a>
         <a href="/admin?section=orders" id="admin-nav-orders">Orders</a>
         <a href="/admin?section=email" id="admin-nav-email" hidden>Email templates</a>
+        <a href="/admin?section=valuation" id="admin-nav-valuation" hidden>Inventory Valuation</a>
       </nav>
     </details>
     <main class="admin-panel" id="admin-main" tabindex="-1">
@@ -108,6 +111,17 @@
           </form>
         </section>
       </section>
+      <section id="admin-valuation" hidden>
+        <p>Inventory at cost uses the recorded private unit cost. Potential retail value uses the current listed price and includes reserved stock. It represents unsold merchandise.</p>
+        <p>Potential gross profit requires the applicable tax and historical acquisition costs.</p>
+        <p id="valuation-status" role="status"></p>
+        <div class="admin-table-wrap">
+          <table class="admin-table" id="valuation-table" hidden>
+            <thead><tr><th scope="col">Product</th><th scope="col">SKU</th><th scope="col">Collection</th><th scope="col">Physical</th><th scope="col">Reserved</th><th scope="col">Available</th><th scope="col">Recorded unit cost</th><th scope="col">Stock at cost</th><th scope="col">Potential retail value</th></tr></thead>
+            <tbody id="valuation-list"></tbody>
+          </table>
+        </div>
+      </section>
       <section id="admin-overview" hidden>
         <p id="product-status" role="status"></p>
         <p id="product-error" role="alert"></p>
@@ -161,6 +175,35 @@
             <button type="button" id="product-unpublish">Unpublish</button>
             <button type="button" id="product-archive">Archive</button>
           </div>
+          <details id="product-profitability" hidden>
+            <summary>Product Profitability Calculator</summary>
+            <p>Estimates assume retail prices include applicable sales tax and standard domestic shipping. Scenarios are discarded when you open another product. To change the live price, edit the retail price and save the product.</p>
+            <form id="product-profitability-form" class="admin-form-grid">
+              <label>Proposed retail price (USD) <input name="price" type="number" min="0" step=".01" required></label>
+              <label>Manufacturing per unit (USD) <input name="manufacturing" type="number" min="0" step=".01" value="0" required></label>
+              <label>Gemstones per unit outside the manufacturing quote (USD) <input name="gemstones" type="number" min="0" step=".01" value="0" required></label>
+              <label>Inbound shipping for the production run (USD) <input name="inbound" type="number" min="0" step=".01" value="0" required></label>
+              <label>Sellable units in the production run <input name="quantity" type="number" min="1" step="1" value="1" required></label>
+              <label>Initial CAD expense (USD) <input name="cad" type="number" min="0" step=".01" value="0" required></label>
+              <label>CAD allocation <select name="allocation">
+                <option value="batch">Across the production run</option>
+                <option value="single">One unique piece</option>
+                <option value="planned">Across a planned quantity</option>
+                <option value="expense">Separate development expense</option>
+              </select></label>
+              <label id="profitability-planned" hidden>Planned lifetime production quantity <input name="planned" type="number" min="1" step="1" value="1" required disabled></label>
+              <label>Packaging per unit (USD) <input name="packaging" type="number" min="0" step=".01" value="0" required></label>
+              <label>Outbound shipping per unit (USD) <input name="shipping" type="number" min="0" step=".01" value="0" required></label>
+              <label>Sales tax (% of pre-tax price) <input name="tax" type="number" min="0" max="100" step=".01" value="0" required></label>
+              <label>Estimated Stripe fee (% of customer payment) <input name="feeRate" type="number" min="0" max="100" step=".01" value="0" required></label>
+              <label>Estimated fixed Stripe fee (USD per payment) <input name="feeFixed" type="number" min="0" step=".01" value="0" required></label>
+              <label>Charitable contribution (% of pre-tax revenue) <input name="giving" type="number" min="0" max="100" step=".01" value="0" required></label>
+              <label>Target contribution margin (%) <input name="target" type="number" min="0" max="100" step=".01" value="0" required></label>
+              <p class="admin-span">Enter estimates for a single-unit order. Use zero for gemstones or inbound shipping already included in your manufacturing quote. The giving rate models a scenario.</p>
+              <div class="admin-actions"><button type="submit">Calculate profitability</button></div>
+            </form>
+            <div id="product-profitability-result" aria-live="polite"></div>
+          </details>
           <h3>Inventory</h3>
           <form id="product-inventory" class="admin-form-grid">
             <label>Units to add or subtract <input name="delta" type="number" step="1" min="-1000000" max="1000000" required></label>

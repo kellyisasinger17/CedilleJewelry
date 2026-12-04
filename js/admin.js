@@ -15,7 +15,7 @@
 
   function screen(title, ...visible) {
     get("title").textContent = title;
-    for (const name of ["login", "reset", "recovery-link", "password", "overview", "orders", "email", "sidebar"]) {
+    for (const name of ["login", "reset", "recovery-link", "password", "overview", "orders", "email", "valuation", "sidebar"]) {
       show(name, visible.includes(name));
     }
     status();
@@ -48,6 +48,14 @@
     show("role");
     const section = new URL(location.href).searchParams.get("section");
     show("nav-email", auth.role === "owner");
+    show("nav-valuation", auth.role === "owner");
+    if (section === "valuation" && auth.role === "owner") {
+      get("nav-products").removeAttribute("aria-current");
+      get("nav-valuation").setAttribute("aria-current", "page");
+      screen("Inventory Valuation", "valuation", "sidebar");
+      await window.startInventoryValuation(client);
+      return;
+    }
     if (section === "email" && auth.role === "owner") {
       get("nav-products").removeAttribute("aria-current");
       get("nav-email").setAttribute("aria-current", "page");

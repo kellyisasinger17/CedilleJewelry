@@ -24,7 +24,8 @@ test("shopping bag persists, reprices, changes quantity, and respects the checko
     const add = window.document.querySelector("button");
     assert.equal(add.disabled, true);
     assert.equal(add.textContent, "Purchase");
-    window.localStorage.setItem("cedille-shopping-bag", JSON.stringify({ items: [{ sku: "olea", quantity: 1, expected: 30000 }] }));
+    window.document.querySelector(".product-checkout-options button").click();
+    assert.equal(JSON.parse(window.localStorage.getItem("cedille-shopping-bag")).items[0].quantity, 1);
     const bagHtml = await readFile(new URL("../bag.html", import.meta.url), "utf8");
     window.document.body.innerHTML = bagHtml.match(/<main[\s\S]*?<\/main>/)[0];
     await run();
@@ -57,7 +58,7 @@ test("product buttons preserve labels and reuse one attempt after a checkout err
       window, document: window.document, localStorage: window.localStorage, sessionStorage: window.sessionStorage,
       location: { assign: (url) => { destination = url; } }, URL, crypto,
       fetch: async (_url, options) => {
-        if (!options) return Response.json({ enabled: true, products: [{ sku: "future-sku", available: true, unit_amount: 28500 }] });
+        if (!options) return Response.json({ enabled: true, products: [{ sku: "future-sku", available: true, limit: 2, unit_amount: 28500 }] });
         posts.push(JSON.parse(options.body));
         return posts.length === 1 ? Response.json({ error: "Retry." }, { status: 503 }) : Response.json({ url: checkoutUrl });
       },
@@ -65,6 +66,7 @@ test("product buttons preserve labels and reuse one attempt after a checkout err
     await new Promise(setImmediate);
     const button = window.document.querySelector("button");
     assert.equal(button.textContent, "Pre-Order");
+    window.document.querySelector(".product-checkout-options select").value = "2";
     button.click();
     assert.equal(button.textContent, "Preparing your checkout...");
     assert.equal(button.disabled, true);
@@ -76,7 +78,7 @@ test("product buttons preserve labels and reuse one attempt after a checkout err
     button.click();
     await new Promise(setImmediate);
     assert.deepEqual(posts[0], posts[1]);
-    assert.deepEqual(posts[0].items, [{ sku: "future-sku", quantity: 1, expected: 28500 }]);
+    assert.deepEqual(posts[0].items, [{ sku: "future-sku", quantity: 2, expected: 28500 }]);
     assert.equal(destination, checkoutUrl);
   } finally { await window.happyDOM.close(); }
 });

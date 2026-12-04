@@ -214,6 +214,7 @@ window.startProductAdmin = async (client, role) => {
       form.elements.cost.value = selected.cost ? dollars(selected.cost.amount) : "";
       form.elements.cost_notes.value = selected.cost?.notes ?? "";
       get("cost").hidden = false;
+      window.resetProductProfitability(selected.unit_amount / 100);
     }
     const stock = selected.available === 0 ? "Sold out" : selected.available <= selected.low_stock ? "Low stock" : "In stock";
     get("summary").textContent = selected.sku + " · " + stock + " · " + selected.available + " available · " + selected.reserved + " reserved"
@@ -254,6 +255,8 @@ window.startProductAdmin = async (client, role) => {
       one_of_a_kind: values.one_of_a_kind === "on", low_stock: Number(values.low_stock),
       images: photos, revision: selected.revision,
     };
+    if (data.unit_amount !== selected.unit_amount &&
+      !confirm("Change the retail price to " + currency.format(data.unit_amount / 100) + "?")) return;
     if (role === "owner") data.cost = { amount: values.cost === "" ? null : cents(values.cost), notes: values.cost_notes };
     const result = await api("save", selected.sku, data);
     const unused = [...discardedPhotos].filter((key) => /^[0-9a-f-]{36}\.(webp|jpg|png)$/.test(key)

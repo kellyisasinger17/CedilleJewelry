@@ -8,6 +8,7 @@ import storefront from "../netlify/functions/storefront.mjs";
 import checkout from "../netlify/functions/store-checkout.mjs";
 import ownerCheckout from "../netlify/functions/owner-checkout.mjs";
 import webhook from "../netlify/functions/stripe-webhook.mjs";
+import inventoryValuation from "../netlify/functions/admin-inventory-valuation.mjs";
 import adminOrders from "../netlify/functions/admin-orders.mjs";
 import orderMail from "../netlify/functions/order-mail.mjs";
 import adminOrderMail from "../netlify/functions/admin-order-mail.mjs";
@@ -42,7 +43,7 @@ test("Peridot draft, photo, price, inventory and publication through isolated fu
     await db.exec(await readFile(new URL("../supabase/migrations/202611300" + migration + ".sql", import.meta.url), "utf8"));
   }
   await db.exec(await readFile(new URL("../supabase/migrations/202612010001_admin_password_only.sql", import.meta.url), "utf8"));
-  for (const migration of ["202612010002_bag_orders", "202612010003_order_mail", "202612010004_branded_order_mail", "202612030001_order_operations", "202612030002_checkout_catalog"]) {
+  for (const migration of ["202612010002_bag_orders", "202612010003_order_mail", "202612010004_branded_order_mail", "202612030001_order_operations", "202612030002_checkout_catalog", "202612030003_inventory_valuation", "202612030004_paid_order_cost_snapshots"]) {
     await db.exec(await readFile(new URL("../supabase/migrations/" + migration + ".sql", import.meta.url), "utf8"));
   }
   await db.query("insert into public.store_administrators(user_id,role) values ($1,'owner')", [actor]);
@@ -137,9 +138,18 @@ test("Peridot draft, photo, price, inventory and publication through isolated fu
   const removePhoto = (key) => adminProducts(request("/.netlify/functions/admin-products?photo=" + key, {
     method: "DELETE", headers: { authorization: "Bearer a.b.c" },
   }), production);
+  const valuation = (authorization) => inventoryValuation(request("/.netlify/functions/admin-inventory-valuation", {
+    method: "POST", headers: authorization ? { authorization } : {},
+  }), production);
+  assert.equal((await valuation()).status, 401);
+  assert.equal((await valuation("Bearer a.b.c")).status, 403);
   const sku = "peridotstuds";
   assert.equal((await call("list")).status, 403);
   method = "password";
+  assert.deepEqual(await (await valuation("Bearer a.b.c")).json(), []);
+  await db.exec("update public.store_administrators set role='administrator'");
+  assert.equal((await valuation("Bearer a.b.c")).status, 403);
+  await db.exec("update public.store_administrators set role='owner'");
   assert.equal((await listing("/peridotstuds.html")).status, 404);
   assert.equal((await (await call("list")).json()).products.length, 5);
   const original = await (await call("get", sku)).json();
@@ -189,6 +199,11 @@ test("Peridot draft, photo, price, inventory and publication through isolated fu
   const reservation = await db.query("select public.store_reserve('30000000-0000-4000-8000-000000000001',$1,1,81000)", [sku]);
   assert.ok(reservation.rows[0].store_reserve);
   assert.equal((await (await call("get", sku)).json()).reserved, 1);
+  const estimate = (await (await valuation("Bearer a.b.c")).json()).find((row) => row.sku === sku);
+  assert.equal(estimate.physical, 1);
+  assert.equal(estimate.reserved, 1);
+  assert.equal(estimate.available, 0);
+  assert.equal(estimate.potential_retail, (await (await call("get", sku)).json()).unit_amount);
   assert.equal((await call("adjust", sku, { delta: 1, reason: "Already held" })).status, 400);
   assert.match(await (await listing("/peridotstuds.html")).text(), /data-store-sku="peridotstuds"\s+disabled/);
   assert.equal((await db.query("select reserved from public.store_checkout_catalog() where sku='peridotstuds'")).rows[0].reserved, true);
@@ -252,6 +267,7 @@ test("Peridot draft, photo, price, inventory and publication through isolated fu
   const expired = { ...checkoutSession(14), status: "expired", payment_status: "unpaid" };
   assert.equal((await deliver("checkout.session.expired", "evt_expired", expired)).status, 200);
   assert.equal((await deliver("checkout.session.expired", "evt_expired", expired)).status, 200);
+  await db.exec("insert into public.store_product_costs(sku,amount) values ('majora',12000)");
   assert.equal((await start(17)).status, 200);
   const paid = { ...checkoutSession(17), payment_status: "paid", payment_intent: "pi_fixture", customer_details: { email: "fixture@example.com", name: "Fixture" } };
   assert.equal((await deliver("checkout.session.completed", "evt_paid_wrong", { ...paid, amount_total: 1 })).status, 503);
@@ -261,6 +277,11 @@ test("Peridot draft, photo, price, inventory and publication through isolated fu
   assert.equal((await deliver("checkout.session.completed", "evt_paid", paid)).status, 200);
   assert.equal((await deliver("checkout.session.completed", "evt_paid", paid)).status, 200);
   assert.equal((await start(18)).status, 409);
+  await db.exec("update public.store_product_costs set amount=15000 where sku='majora'");
+  const snapshots = await db.query("select sku, recorded_unit_cost from public.store_order_cost_snapshots where order_id=$1 order by line_number", [id(17)]);
+  assert.deepEqual(snapshots.rows, [
+    { sku: "majora", recorded_unit_cost: 12000 }, { sku: "olea", recorded_unit_cost: null },
+  ]);
   const order = (action, data = {}, authenticated = true, orderId = id(17)) => adminOrders(request("/.netlify/functions/admin-orders", {
     method: "POST", headers: authenticated ? { authorization: "Bearer a.b.c" } : {},
     body: JSON.stringify({ action, id: orderId, data }),

@@ -117,6 +117,21 @@
     render();
   }
 
+  async function checkoutUrl(payload, onConflict) {
+    const response = await fetch(endpoint + "store-checkout", {
+      method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(payload),
+    });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      if (result.refresh) await onConflict();
+      throw new Error(result.error || "Checkout could not be started. Please try again.");
+    }
+    if (typeof result.url !== "string" || new URL(result.url).origin !== "https://checkout.stripe.com") {
+      throw new Error("Checkout returned an invalid link.");
+    }
+    return result.url;
+  }
+
   const button = document.querySelector(".product-preorder");
   if (!button && !status && document.querySelector(".shop-grid")) {
     refresh().then(() => {
@@ -134,6 +149,16 @@
       feedback.setAttribute("role", "status");
       button.after(feedback);
     }
+    const options = document.createElement("div");
+    options.className = "product-checkout-options";
+    options.hidden = true;
+    const quantityLabel = text("label", "Quantity ");
+    const quantity = document.createElement("select");
+    quantityLabel.append(quantity);
+    const add = text("button", "Add to shopping bag");
+    add.type = "button";
+    options.append(quantityLabel, add);
+    button.after(options);
     const label = button.textContent.trim();
     const retryKey = "cedille-product-checkout:" + sku;
     let attempt;
@@ -149,6 +174,18 @@
       const product = catalog.get(sku);
       if (product) document.querySelector(".product-price").textContent = money(product.unit_amount);
       const available = Boolean(product?.available);
+      const limit = product?.limit ?? (available ? 1 : 0);
+      const selected = attempt?.payload?.items?.[0]?.quantity ?? (Number(quantity.value) || 1);
+      quantity.replaceChildren(...Array.from({ length: Math.max(limit, attempt ? selected : 1) }, (_, index) => {
+        const option = text("option", index + 1);
+        option.value = String(index + 1);
+        return option;
+      }));
+      quantity.value = String(Math.min(selected, quantity.options.length));
+      quantityLabel.hidden = quantity.options.length <= 1;
+      quantity.disabled = Boolean(attempt);
+      add.disabled = !available || Boolean(attempt);
+      options.hidden = !available && !attempt;
       button.disabled = !enabled || !product || (!available && !attempt);
       button.textContent = !product && loaded ? "Currently Unavailable"
         : product && !available && !attempt ? (product.reserved ? "Currently Unavailable" : "Sold Out")
@@ -171,33 +208,38 @@
       feedback.textContent = "";
       refreshProduct();
     });
+    add.addEventListener("click", () => {
+      const product = catalog.get(sku);
+      if (preparing || add.disabled || !product) return;
+      const count = Number(quantity.value);
+      const item = bag.items.find((entry) => entry.sku === sku);
+      if ((item?.quantity ?? 0) + count > product.limit || (!item && bag.items.length >= 10)) {
+        feedback.textContent = "Your shopping bag has reached the available quantity or item limit.";
+        return;
+      }
+      if (item) item.quantity += count;
+      else bag.items.push({ sku, quantity: count, expected: product.unit_amount, name: product.name });
+      delete bag.attempt;
+      save();
+      feedback.textContent = "Added to your shopping bag.";
+    });
     button.addEventListener("click", async () => {
       const product = catalog.get(sku);
       if (preparing || button.disabled || !product) return;
       preparing = true;
       button.disabled = true;
+      quantity.disabled = true;
+      add.disabled = true;
       button.textContent = "Preparing your checkout...";
       button.setAttribute("aria-busy", "true");
       feedback.textContent = "";
       try {
         if (!attempt) {
           attempt = { started: Date.now(), payload: { attempt: crypto.randomUUID(),
-            items: [{ sku, quantity: 1, expected: product.unit_amount }] } };
+            items: [{ sku, quantity: Number(quantity.value), expected: product.unit_amount }] } };
           try { sessionStorage.setItem(retryKey, JSON.stringify(attempt)); } catch {}
         }
-        const response = await fetch(endpoint + "store-checkout", {
-          method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(attempt.payload),
-        });
-        const result = await response.json();
-        if (!response.ok) {
-          if (result.refresh) {
-            clearAttempt();
-            await refresh();
-          }
-          throw new Error(result.error || "Checkout could not be started. Please try again.");
-        }
-        if (new URL(result.url).origin !== "https://checkout.stripe.com") throw new Error("Checkout returned an invalid link.");
-        location.assign(result.url);
+        location.assign(await checkoutUrl(attempt.payload, async () => { clearAttempt(); await refresh(); }));
       } catch (error) {
         preparing = false;
         button.removeAttribute("aria-busy");
@@ -214,6 +256,7 @@
     }
   });
   checkout.addEventListener("click", async () => {
+    if (busy || checkout.disabled) return;
     busy = true;
     checkout.disabled = true;
     status.textContent = "Opening secure checkout…";
@@ -226,15 +269,7 @@
         };
         save();
       }
-      const response = await fetch(endpoint + "store-checkout", {
-        method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(bag.attempt),
-      });
-      const result = await response.json();
-      if (!response.ok) {
-        if (result.refresh) { delete bag.attempt; save(); await refresh(); }
-        throw new Error(result.error || "Checkout is temporarily unavailable.");
-      }
-      location.assign(result.url);
+      location.assign(await checkoutUrl(bag.attempt, async () => { delete bag.attempt; save(); await refresh(); }));
     } catch (failure) {
       busy = false;
       render();

@@ -30,6 +30,8 @@ test("admin product editor can preview, save and publish the Peridot fixture", {
       if (action === "publish") product.active = true;
       return Response.json({ sku: product.sku });
     };
+    const calculator = await readFile(new URL("../js/admin-profitability.js", import.meta.url), "utf8");
+    runInNewContext(calculator, { window, document, FormData: window.FormData });
     runInNewContext(script, { window, document, FormData: window.FormData, fetch, confirm: () => true });
     await window.startProductAdmin({ auth: { getSession: async () => ({ data: { session: { access_token: "fixture" } } }) } }, "administrator");
     const get = (id) => document.getElementById("product-" + id);
@@ -46,6 +48,7 @@ test("admin product editor can preview, save and publish the Peridot fixture", {
     description.dispatchEvent(new window.Event("input", { bubbles: true }));
     assert.equal(get("publish").disabled, true);
     assert.equal(get("cost").hidden, true);
+    assert.equal(get("profitability").hidden, true);
     get("preview-button").click();
     assert.match(get("preview-content").textContent, /Revised Peridot description/);
     get("preview-close").click();
@@ -56,6 +59,18 @@ test("admin product editor can preview, save and publish the Peridot fixture", {
     get("publish").click();
     await waitFor(() => get("status").textContent === "Product published.");
     assert.match(get("list").textContent, /Published/);
+
+    window.resetProductProfitability(110);
+    const scenario = get("profitability-form");
+    for (const [name, value] of Object.entries({
+      manufacturing: 30, gemstones: 5, inbound: 10, quantity: 2, cad: 20,
+      packaging: 2, shipping: 5, tax: 10, feeRate: 2, feeFixed: 0.30, giving: 5, target: 20,
+    })) scenario.elements[name].value = value;
+    scenario.dispatchEvent(new window.SubmitEvent("submit", { cancelable: true }));
+    const values = [...get("profitability-result").querySelectorAll("dd")].map((item) => item.textContent);
+    assert.deepEqual(values.slice(0, 8), ["$100.00", "$50.00", "$10.00", "$50.00", "50%", "$2.50", "$35.50", "35.5%"]);
+    assert.deepEqual(values.slice(9), ["$67.93", "$86.58", "1"]);
+    assert.equal(product.unit_amount, 79500);
   } finally {
     await window.happyDOM.close();
   }

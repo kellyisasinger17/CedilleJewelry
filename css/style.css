@@ -194,6 +194,9 @@ a.collection-card:focus-visible { outline-offset:-5px; outline-color:var(--ivory
 @media (max-width:767.98px) { .about-main{padding:7rem 1rem 4.5rem}.about-layout{width:100%}.about-portrait{width:150px;height:150px;max-width:150px;margin:0}.about-copy{width:100%;margin-inline:auto;font-size:16px;line-height:1.65}.about-copy p{margin-bottom:2rem}.about-copy .aside{white-space:normal}.story-signoff{gap:1rem}.story-signoff .about-signature{margin:0!important}.values-section{margin-top:0;padding-top:0}.story-section{margin-top:4.5rem;padding-top:3rem}.values-grid{grid-template-columns:1fr}.value-card p{font-size:1.05rem} }
 .product-page { background:var(--ivory); }
 .shop-page { background:var(--ivory); }
+.product-checkout-options:not([hidden]) { display:flex; flex-wrap:wrap; align-items:center; gap:.5rem 1rem; margin:.5rem 0; }
+.product-checkout-options select,.product-checkout-options button { font:inherit; min-height:44px; color:inherit; }
+.product-checkout-options button { padding:.35rem .6rem; background:transparent; border:1px solid var(--gold-text); }
 .bag-main { max-width:54rem; }
 .bag-items { list-style:none; padding:0; }
 .bag-item { display:flex; gap:1rem; align-items:flex-start; padding:1rem 0; border-bottom:1px solid var(--gold); }
