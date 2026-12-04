@@ -15,7 +15,7 @@
 
   function screen(title, ...visible) {
     get("title").textContent = title;
-    for (const name of ["login", "reset", "recovery-link", "password", "overview", "orders", "email", "valuation", "sidebar"]) {
+    for (const name of ["login", "reset", "recovery-link", "password", "overview", "orders", "email", "valuation", "finance", "expenses", "sidebar"]) {
       show(name, visible.includes(name));
     }
     status();
@@ -49,6 +49,15 @@
     const section = new URL(location.href).searchParams.get("section");
     show("nav-email", auth.role === "owner");
     show("nav-valuation", auth.role === "owner");
+    const financialSections = { finance: "Financial Overview", sales: "Sales Reports", expenses: "Expenses" };
+    for (const name of Object.keys(financialSections)) show("nav-" + name, auth.role === "owner");
+    if (Object.hasOwn(financialSections, section) && auth.role === "owner") {
+      get("nav-products").removeAttribute("aria-current");
+      get("nav-" + section).setAttribute("aria-current", "page");
+      screen(financialSections[section], section === "expenses" ? "expenses" : "finance", "sidebar");
+      await window.startFinanceAdmin(client, section);
+      return;
+    }
     if (section === "valuation" && auth.role === "owner") {
       get("nav-products").removeAttribute("aria-current");
       get("nav-valuation").setAttribute("aria-current", "page");

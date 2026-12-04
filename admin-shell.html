@@ -14,6 +14,7 @@
   <script defer src="/js/admin-orders.js"></script>
   <script defer src="/js/admin-order-mail.js"></script>
   <script defer src="/js/admin-inventory-valuation.js"></script>
+  <script defer src="/js/admin-finance.js"></script>
   <script defer src="/js/admin.js"></script>
 </head>
 <body class="admin">
@@ -29,6 +30,9 @@
         <a href="/admin" id="admin-nav-products" aria-current="page">Products</a>
         <a href="/admin?section=orders" id="admin-nav-orders">Orders</a>
         <a href="/admin?section=email" id="admin-nav-email" hidden>Email templates</a>
+        <a href="/admin?section=finance" id="admin-nav-finance" hidden>Financial Overview</a>
+        <a href="/admin?section=sales" id="admin-nav-sales" hidden>Sales Reports</a>
+        <a href="/admin?section=expenses" id="admin-nav-expenses" hidden>Expenses</a>
         <a href="/admin?section=valuation" id="admin-nav-valuation" hidden>Inventory Valuation</a>
       </nav>
     </details>
@@ -110,6 +114,70 @@
             <div class="admin-actions"><button type="submit">Cancel order</button></div>
           </form>
         </section>
+      </section>
+      <section id="admin-finance" hidden>
+        <form id="finance-dates" class="admin-form-grid">
+          <label>Date range <select name="period">
+            <option value="month">This month</option><option value="today">Today</option>
+            <option value="week">Last 7 days</option><option value="last">Last month</option>
+            <option value="quarter">This quarter</option><option value="year">This year</option>
+            <option value="all">All time</option><option value="custom">Custom date range</option>
+          </select></label>
+          <label>Start date <input name="start" type="date" required></label>
+          <label>End date <input name="end" type="date" required></label>
+          <button type="submit">Run report</button>
+        </form>
+        <p>Report dates use Eastern time. Refunds are shown by Stripe event date. Merchandise profit is pending when tax, refund allocation, or cost records are incomplete.</p>
+        <p id="finance-status" role="status"></p>
+        <dl id="finance-totals"></dl>
+        <section id="finance-sales" hidden>
+          <h2>Sales by product</h2>
+          <p>Listed sales use historical prices before order-level allocations and can include tax.</p>
+          <label>Filter by product, SKU, or collection <input id="finance-filter" type="search"></label>
+          <label>Sort <select id="finance-sort"><option value="sku">SKU</option><option value="units">Units sold</option><option value="listed_sales">Listed sales</option></select></label>
+          <button id="finance-export" type="button" disabled>Export CSV</button>
+          <div class="admin-table-wrap"><table class="admin-table">
+            <thead><tr><th scope="col">Product</th><th scope="col">SKU</th><th scope="col">Collection</th><th scope="col">Units</th><th scope="col">Listed sales</th><th scope="col">Recorded cost</th></tr></thead>
+            <tbody id="finance-products"></tbody>
+          </table></div>
+        </section>
+        <section id="finance-trend" hidden><h2>Daily units sold</h2><ul id="finance-days"></ul></section>
+      </section>
+      <section id="admin-expenses" hidden>
+        <form id="expense-form" class="admin-form-grid">
+          <label>Expense date <input name="expense_date" type="date" required></label>
+          <label>Vendor <input name="vendor" maxlength="200" required></label>
+          <label>Description <input name="description" maxlength="1000" required></label>
+          <label>Category <select name="category">
+            <option>CAD and design</option>
+            <option>Manufacturing</option>
+            <option>Gemstones</option>
+            <option>Packaging</option>
+            <option>Shipping</option>
+            <option>Marketing</option>
+            <option>Software</option>
+            <option>Photography</option>
+            <option>Professional services</option>
+            <option>Insurance</option>
+            <option>Office supplies</option>
+            <option>Registration</option>
+            <option>Other</option>
+          </select></label>
+          <label>Treatment <select name="treatment">
+            <option value="operating">Operating</option><option value="inventory">Inventory purchase</option>
+            <option value="product_cost">Product cost</option><option value="development">Development expense</option>
+          </select></label>
+          <label>Amount in minor units (for example 1000 for $10) <input name="amount" type="number" min="1" max="2147483647" step="1" required></label>
+          <label>Currency <input name="currency" value="USD" pattern="[A-Za-z]{3}" minlength="3" maxlength="3" required></label>
+          <label>Payment method <input name="payment_method" maxlength="100" required></label>
+          <label>Related SKU <input name="sku" maxlength="40"></label>
+          <label><input name="included_in_cost" type="checkbox"> Already included in product cost</label>
+          <label class="admin-span">Private notes <textarea name="notes" maxlength="4000"></textarea></label>
+          <button type="submit">Record expense</button>
+        </form>
+        <p id="expense-status" role="status"></p>
+        <h2>Recent expenses</h2>
+        <ul id="expense-list"></ul>
       </section>
       <section id="admin-valuation" hidden>
         <p>Inventory at cost uses the recorded private unit cost. Potential retail value uses the current listed price and includes reserved stock. It represents unsold merchandise.</p>

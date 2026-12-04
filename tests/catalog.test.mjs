@@ -8,6 +8,7 @@ import storefront from "../netlify/functions/storefront.mjs";
 import checkout from "../netlify/functions/store-checkout.mjs";
 import ownerCheckout from "../netlify/functions/owner-checkout.mjs";
 import webhook from "../netlify/functions/stripe-webhook.mjs";
+import adminFinance from "../netlify/functions/admin-finance.mjs";
 import inventoryValuation from "../netlify/functions/admin-inventory-valuation.mjs";
 import adminOrders from "../netlify/functions/admin-orders.mjs";
 import orderMail from "../netlify/functions/order-mail.mjs";
@@ -43,7 +44,7 @@ test("Peridot draft, photo, price, inventory and publication through isolated fu
     await db.exec(await readFile(new URL("../supabase/migrations/202611300" + migration + ".sql", import.meta.url), "utf8"));
   }
   await db.exec(await readFile(new URL("../supabase/migrations/202612010001_admin_password_only.sql", import.meta.url), "utf8"));
-  for (const migration of ["202612010002_bag_orders", "202612010003_order_mail", "202612010004_branded_order_mail", "202612030001_order_operations", "202612030002_checkout_catalog", "202612030003_inventory_valuation", "202612030004_paid_order_cost_snapshots"]) {
+  for (const migration of ["202612010002_bag_orders", "202612010003_order_mail", "202612010004_branded_order_mail", "202612030001_order_operations", "202612030002_checkout_catalog", "202612030003_inventory_valuation", "202612030004_paid_order_cost_snapshots", "202612040001_financial_reports"]) {
     await db.exec(await readFile(new URL("../supabase/migrations/" + migration + ".sql", import.meta.url), "utf8"));
   }
   await db.query("insert into public.store_administrators(user_id,role) values ($1,'owner')", [actor]);
@@ -143,12 +144,31 @@ test("Peridot draft, photo, price, inventory and publication through isolated fu
   }), production);
   assert.equal((await valuation()).status, 401);
   assert.equal((await valuation("Bearer a.b.c")).status, 403);
+  const finance = (body, token = "Bearer a.b.c") => adminFinance(request("/.netlify/functions/admin-finance", {
+    method: "POST", headers: token ? { authorization: token } : {}, body: JSON.stringify(body),
+  }), production);
+  assert.equal((await finance({ action: "report" }, "")).status, 401);
+  assert.equal((await finance({ action: "report" })).status, 403);
   const sku = "peridotstuds";
   assert.equal((await call("list")).status, 403);
   method = "password";
+  const emptyFinance = await (await finance({ action: "report" })).json();
+  assert.equal(emptyFinance.payments, 0);
+  assert.equal(emptyFinance.gross_profit, 0);
+  assert.deepEqual(emptyFinance.products, []);
+  const expense = {
+    id: "50000000-0000-4000-8000-000000000001", expense_date: "2026-12-04", vendor: "Fixture",
+    description: "Website renewal", category: "Software", treatment: "operating",
+    amount: 1000, currency: "USD", payment_method: "Card",
+  };
+  assert.equal((await (await finance({ action: "add", expense })).json()).saved, true);
+  assert.equal((await (await finance({ action: "add", expense })).json()).saved, false);
+  assert.equal((await finance({ action: "add", expense: { ...expense, included_in_cost: true } })).status, 400);
+  assert.equal((await (await finance({ action: "report" })).json()).operating_usd, 1000);
   assert.deepEqual(await (await valuation("Bearer a.b.c")).json(), []);
   await db.exec("update public.store_administrators set role='administrator'");
   assert.equal((await valuation("Bearer a.b.c")).status, 403);
+  assert.equal((await finance({ action: "list" })).status, 403);
   await db.exec("update public.store_administrators set role='owner'");
   assert.equal((await listing("/peridotstuds.html")).status, 404);
   assert.equal((await (await call("list")).json()).products.length, 5);
@@ -292,6 +312,16 @@ test("Peridot draft, photo, price, inventory and publication through isolated fu
   method = "password";
   const detailOrder = await (await order("get")).json();
   assert.equal(detailOrder.amount_paid, 60500);
+  await db.exec("update public.store_administrators set role='owner'");
+  const financialResponse = await finance({ action: "report" });
+  assert.equal(financialResponse.status, 200);
+  const financials = await financialResponse.json();
+  await db.exec("update public.store_administrators set role='administrator'");
+  assert.equal(financials.payments, 60500);
+  assert.equal(financials.units, 2);
+  assert.equal(financials.tax, null);
+  assert.equal(financials.net_merchandise, null);
+  assert.equal(financials.products.find((row) => row.sku === "majora").cost, 12000);
   assert.equal(detailOrder.bag_items.length, 2);
   assert.equal((await (await order("list", { search: "fixture" })).json()).length, 1);
   Object.assign(process.env, { RERESEND_API_KEY: "fixture-resend", ORDER_EMAIL_FROM: "orders@example.com", ORDER_EMAIL_ENABLED: "true",
@@ -319,6 +349,15 @@ test("Peridot draft, photo, price, inventory and publication through isolated fu
     id: "re_fixture", amount: 28500, currency: "usd", status: "succeeded", payment_intent: "pi_fixture",
   })).status, 200);
   assert.equal((await (await order("get")).json()).refunds[0].amount, 28500);
+  await db.exec("update public.store_administrators set role='owner'");
+  const refunded = await (await finance({ action: "report" })).json();
+  assert.equal(refunded.refunds, 28500);
+  assert.equal(refunded.net_merchandise, null);
+  assert.equal(refunded.units, 2);
+  const todayOnly = await (await finance({ action: "report", start: "2026-12-04", end: "2026-12-04" })).json();
+  assert.equal(todayOnly.refunds, 0);
+  assert.equal(todayOnly.operating_usd, 1000);
+  await db.exec("update public.store_administrators set role='administrator'");
   assert.equal((await db.query("select available from public.store_products where sku='majora'")).rows[0].available, 0);
   assert.equal((await db.query("select count(*)::int as count from public.store_order_mail")).rows[0].count, 3);
 
@@ -353,6 +392,7 @@ test("Peridot draft, photo, price, inventory and publication through isolated fu
   }), production);
   assert.equal((await mailAdmin()).status, 401);
   assert.equal((await mailAdmin("Bearer a.b.c")).status, 403);
+  assert.equal((await finance({ action: "list" })).status, 403);
   await db.exec("update public.store_administrators set role='owner'");
   const mailHistory = await (await mailAdmin("Bearer a.b.c")).json();
   assert.equal(mailHistory.templates.paid, "published-fixture");
@@ -371,6 +411,7 @@ test("Peridot draft, photo, price, inventory and publication through isolated fu
   assert.equal((await controlled(100, "Bearer a.b.c")).status, 409);
   await db.exec("update public.store_administrators set role='administrator'");
   assert.equal((await controlled(28500, "Bearer a.b.c")).status, 403);
+  assert.equal((await finance({ action: "list" })).status, 403);
   await db.exec("update public.store_administrators set role='owner'");
   assert.equal((await start(32)).status, 503);
   const beforeControlled = stripeCreates;
