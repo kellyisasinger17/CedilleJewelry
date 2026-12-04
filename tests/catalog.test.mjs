@@ -8,6 +8,7 @@ import storefront from "../netlify/functions/storefront.mjs";
 import checkout from "../netlify/functions/store-checkout.mjs";
 import ownerCheckout from "../netlify/functions/owner-checkout.mjs";
 import webhook from "../netlify/functions/stripe-webhook.mjs";
+import adminProduction from "../netlify/functions/admin-production.mjs";
 import adminFinance from "../netlify/functions/admin-finance.mjs";
 import inventoryValuation from "../netlify/functions/admin-inventory-valuation.mjs";
 import adminOrders from "../netlify/functions/admin-orders.mjs";
@@ -44,7 +45,7 @@ test("Peridot draft, photo, price, inventory and publication through isolated fu
     await db.exec(await readFile(new URL("../supabase/migrations/202611300" + migration + ".sql", import.meta.url), "utf8"));
   }
   await db.exec(await readFile(new URL("../supabase/migrations/202612010001_admin_password_only.sql", import.meta.url), "utf8"));
-  for (const migration of ["202612010002_bag_orders", "202612010003_order_mail", "202612010004_branded_order_mail", "202612030001_order_operations", "202612030002_checkout_catalog", "202612030003_inventory_valuation", "202612030004_paid_order_cost_snapshots", "202612040001_financial_reports"]) {
+  for (const migration of ["202612010002_bag_orders", "202612010003_order_mail", "202612010004_branded_order_mail", "202612030001_order_operations", "202612030002_checkout_catalog", "202612030003_inventory_valuation", "202612030004_paid_order_cost_snapshots", "202612040001_financial_reports", "202612040002_production_operations"]) {
     await db.exec(await readFile(new URL("../supabase/migrations/" + migration + ".sql", import.meta.url), "utf8"));
   }
   await db.query("insert into public.store_administrators(user_id,role) values ($1,'owner')", [actor]);
@@ -419,4 +420,56 @@ test("Peridot draft, photo, price, inventory and publication through isolated fu
   assert.equal((await controlled(28500, "Bearer a.b.c")).status, 200);
   assert.equal(stripeCreates, beforeControlled + 1);
   assert.equal((await db.query("select available from public.store_products where sku='majora'")).rows[0].available, 0);
+  const operations = (action, data = {}, authenticated = true) => adminProduction(request("/.netlify/functions/admin-production", {
+    method: "POST", headers: authenticated ? { authorization: "Bearer a.b.c" } : {},
+    body: JSON.stringify({ action, data }),
+  }), production);
+  assert.equal((await operations("overview", {}, false)).status, 401);
+  await db.exec("update public.store_administrators set role='administrator'");
+  assert.equal((await operations("overview")).status, 403);
+  await db.exec("update public.store_administrators set role='owner'");
+  const initialProduction = await (await operations("overview")).json();
+  assert.deepEqual(initialProduction.orders, []);
+  assert.equal(initialProduction.vendors.find((vendor) => vendor.preferred).name, "Dia-Co Jewelry");
+  const vendor = await (await operations("vendor", { name: "Fixture Foundry", category: "manufacturer" })).json();
+  assert.ok(vendor.id);
+  assert.equal((await operations("vendor", { id: vendor.id, name: "Fixture Foundry", category: "manufacturer", lead_days: 12 })).status, 200);
+  assert.equal((await call("create", null, {
+    sku: "fixture-run", slug: "fixture-run", name: "Fixture Run", unit_amount: 11500,
+  })).status, 200);
+  const createdProduction = await operations("create", {
+    vendor_id: vendor.id, collection: "atelier", items: [
+      { sku: "fixture-run", design_name: "Fixture Run", quantity: 3 },
+      { design_name: "Unpublished concept", quantity: 1 },
+    ],
+  });
+  assert.equal(createdProduction.status, 200);
+  const { id: productionId } = await createdProduction.json();
+  const details = await (await operations("detail", { order_id: productionId })).json();
+  assert.equal(details.items.length, 2);
+  const receipt = {
+    id: id(81), order_id: productionId, item_id: details.items[0].id, received: 2, accepted: 1, rejected: 1,
+    acquisition_cost: 3500, currency: "USD", disposition: "repair_required", inspection: "One finish defect",
+  };
+  assert.equal((await operations("receive", receipt)).status, 400);
+  assert.equal((await operations("status", {
+    order_id: productionId, expected_status: "design_concept", status: "shipped", eta: "2027-02-01",
+  })).status, 200);
+  assert.equal((await (await operations("receive", receipt)).json()).duplicate, false);
+  assert.equal((await (await operations("receive", receipt)).json()).duplicate, true);
+  assert.equal((await operations("receive", { ...receipt, accepted: 2, rejected: 0 })).status, 400);
+  assert.equal((await operations("receive", { ...receipt, id: id(82) })).status, 400);
+  const secondReceipt = { ...receipt, id: id(83), received: 1, rejected: 0, disposition: "accepted" };
+  assert.equal((await operations("receive", secondReceipt)).status, 200);
+  const productAfterReceipt = await (await call("get", "fixture-run")).json();
+  assert.equal(productAfterReceipt.active, false);
+  assert.equal(productAfterReceipt.available, 2);
+  assert.equal(productAfterReceipt.history.length, 2);
+  const receiptDetail = await (await operations("detail", { order_id: productionId })).json();
+  assert.equal(receiptDetail.receipts.length, 2);
+  assert.equal(receiptDetail.receipts[0].acquisition_cost, 3500);
+  const productionHistory = await (await operations("overview", { status: "internal_qc" })).json();
+  assert.equal(productionHistory.orders.length, 1);
+  assert.equal(productionHistory.history.filter((record) => record.event === "Production receipt inspected").length, 2);
+
 });

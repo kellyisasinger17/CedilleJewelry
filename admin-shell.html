@@ -15,6 +15,7 @@
   <script defer src="/js/admin-order-mail.js"></script>
   <script defer src="/js/admin-inventory-valuation.js"></script>
   <script defer src="/js/admin-finance.js"></script>
+  <script defer src="/js/admin-production.js"></script>
   <script defer src="/js/admin.js"></script>
 </head>
 <body class="admin">
@@ -34,6 +35,7 @@
         <a href="/admin?section=sales" id="admin-nav-sales" hidden>Sales Reports</a>
         <a href="/admin?section=expenses" id="admin-nav-expenses" hidden>Expenses</a>
         <a href="/admin?section=valuation" id="admin-nav-valuation" hidden>Inventory Valuation</a>
+        <a href="/admin?section=production" id="admin-nav-production" hidden>Production Operations</a>
       </nav>
     </details>
     <main class="admin-panel" id="admin-main" tabindex="-1">
@@ -178,6 +180,97 @@
         <p id="expense-status" role="status"></p>
         <h2>Recent expenses</h2>
         <ul id="expense-list"></ul>
+      </section>
+      <section id="admin-production" hidden>
+        <p id="production-status" role="status"></p>
+        <h2>Production Overview</h2>
+        <form id="production-filters" class="admin-form-grid">
+          <label>Manufacturer <select name="vendor_id"></select></label>
+          <label>Collection <select name="collection"><option value="">All</option><option value="atelier">The Atelier</option><option value="botanicals">Botanicals</option><option value="heirloom">Heirloom</option></select></label>
+          <label>Status <select name="status"></select></label>
+          <label>Created from <input type="date" name="start"></label>
+          <label>Created through <input type="date" name="end"></label>
+          <button type="submit">Filter production orders</button>
+        </form>
+        <h3>Products at or below their stock threshold</h3>
+        <ul id="production-low-stock"></ul>
+        <details>
+          <summary>Manufacturers and Vendors</summary>
+          <label>Vendor <select id="production-vendor-select"></select></label>
+          <form id="production-vendor" class="admin-form-grid">
+            <label>Company name <input name="name" maxlength="180" required></label>
+            <label>Category <select name="category">
+              <option value="manufacturer">Jewelry manufacturer</option><option value="gemstone">Gemstone supplier</option>
+              <option value="cad">CAD designer</option><option value="packaging">Packaging supplier</option>
+              <option value="appraisal">Appraiser</option><option value="repair">Repair provider</option>
+              <option value="shipping">Shipping provider</option><option value="other">Other</option>
+            </select></label>
+            <label>Contact <input name="contact"></label><label>Email <input type="email" name="email"></label>
+            <label>Phone <input type="tel" name="phone"></label><label>Website <input type="url" name="website"></label>
+            <label>Address <input name="address"></label><label>Services <input name="services"></label>
+            <label>Payment terms <input name="payment_terms"></label>
+            <label>Typical lead time (days) <input name="lead_days" type="number" min="1"></label>
+            <label>Minimum quantity <input name="minimum_quantity" type="number" min="1"></label>
+            <label>Currency <input name="currency" pattern="[A-Za-z]{3}" maxlength="3"></label>
+            <label><input name="preferred" type="checkbox"> Preferred</label><label><input name="active" type="checkbox" checked> Active</label>
+            <label>Private notes <textarea name="notes"></textarea></label>
+            <button type="submit">Save vendor</button>
+          </form>
+        </details>
+        <h2>Production Orders</h2>
+        <ul id="production-orders"></ul>
+        <details id="production-create-panel">
+          <summary>Create an internal production order</summary>
+          <form id="production-create" class="admin-form-grid">
+            <label>Manufacturer <select name="vendor_id" required></select></label>
+            <label>Collection <select name="collection"><option value="">Unassigned</option><option value="atelier">The Atelier</option><option value="botanicals">Botanicals</option><option value="heirloom">Heirloom</option></select></label>
+            <label>Estimated completion <input type="date" name="eta"></label>
+            <label>Private notes <textarea name="notes"></textarea></label>
+            <div id="production-lines" class="admin-span"></div>
+            <button id="production-add-line" type="button">Add another item</button>
+            <button type="submit">Create internal order</button>
+          </form>
+          <template id="production-line-template">
+            <fieldset class="admin-form-grid">
+              <legend>Production item</legend>
+              <label>Design or product name <input name="design_name" maxlength="180" required></label>
+              <label>Existing SKU <input name="sku" maxlength="40"></label>
+              <label>Requested quantity <input name="quantity" type="number" min="1" max="100000" required></label>
+              <label>Metal and purity <input name="metal"></label>
+              <label>Gemstone specifications <input name="gemstones"></label>
+              <label>Manufacturing instructions <textarea name="instructions"></textarea></label>
+              <button type="button" data-remove-line>Remove item</button>
+            </fieldset>
+          </template>
+        </details>
+        <section id="production-detail" hidden>
+          <h3 id="production-order-title"></h3>
+          <form id="production-update" class="admin-form-grid">
+            <label>Status <select name="status" required></select></label>
+            <label>Estimated completion <input type="date" name="eta"></label>
+            <label>Tracking reference <input name="tracking"></label>
+            <button type="submit">Save status and schedule</button>
+          </form>
+          <details>
+            <summary>Quality Control and Receiving</summary>
+            <ul id="production-receipts"></ul>
+            <form id="production-receive" class="admin-form-grid">
+              <label>Production item <select name="item_id" required></select></label>
+              <label>Units received <input type="number" name="received" min="1" required></label>
+              <label>Units accepted <input type="number" name="accepted" min="0" required></label>
+              <label>Units rejected <input type="number" name="rejected" min="0" required></label>
+              <label>Accepted lot acquisition cost (minor units) <input type="number" name="acquisition_cost" min="0" required></label>
+              <label>Currency <input name="currency" value="USD" pattern="[A-Za-z]{3}" required></label>
+              <label>Disposition <select name="disposition">
+                <option value="accepted">Accepted</option><option value="rejected">Rejected</option>
+                <option value="repair_required">Repair required</option><option value="replacement_required">Replacement required</option>
+              </select></label>
+              <label class="admin-span">Inspection findings <textarea name="inspection" maxlength="4000" required></textarea></label>
+              <button type="submit">Record inspected receipt</button>
+            </form>
+          </details>
+        </section>
+        <details><summary>Recent Production Activity</summary><ul id="production-history"></ul></details>
       </section>
       <section id="admin-valuation" hidden>
         <p>Inventory at cost uses the recorded private unit cost. Potential retail value uses the current listed price and includes reserved stock. It represents unsold merchandise.</p>

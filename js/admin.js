@@ -15,7 +15,7 @@
 
   function screen(title, ...visible) {
     get("title").textContent = title;
-    for (const name of ["login", "reset", "recovery-link", "password", "overview", "orders", "email", "valuation", "finance", "expenses", "sidebar"]) {
+    for (const name of ["login", "reset", "recovery-link", "password", "overview", "orders", "email", "valuation", "finance", "expenses", "production", "sidebar"]) {
       show(name, visible.includes(name));
     }
     status();
@@ -56,6 +56,14 @@
       get("nav-" + section).setAttribute("aria-current", "page");
       screen(financialSections[section], section === "expenses" ? "expenses" : "finance", "sidebar");
       await window.startFinanceAdmin(client, section);
+      return;
+    }
+    show("nav-production", auth.role === "owner");
+    if (section === "production" && auth.role === "owner") {
+      get("nav-products").removeAttribute("aria-current");
+      get("nav-production").setAttribute("aria-current", "page");
+      screen("Production Operations", "production", "sidebar");
+      await window.startProductionAdmin(client);
       return;
     }
     if (section === "valuation" && auth.role === "owner") {
