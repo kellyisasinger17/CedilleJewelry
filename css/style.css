@@ -166,7 +166,7 @@ a.collection-card:focus-visible { outline-offset:-5px; outline-color:var(--ivory
 @media (max-width:767.98px) { .legal-page{background-attachment:scroll;background-size:auto 100svh}.legal-main{gap:1.25rem;padding-inline:1rem}.legal-container{min-height:10rem;padding:1.5rem 1.25rem;backdrop-filter:none}.legal-disclosure{min-height:0;padding:0}.legal-disclosure>summary{min-height:5rem;padding:1.25rem 3.25rem 1.25rem 1rem}.legal-disclosure>summary::after{right:1.25rem}.legal-disclosure>.legal-body{padding:1.5rem 1.25rem}.policy-disclosure>summary{padding-left:1rem} }
 
 /* About page */
-.about-page { background:#FBF9F7; }
+.about-page { background:#FBF9F7 center top/cover no-repeat; }
 .about-main { padding:clamp(8rem,10vw,10rem) clamp(1.5rem,5vw,7.5rem) clamp(5rem,9vw,8rem); }
 .collections-main { min-height:65vh; }
 .about-heading { max-width:52rem; margin:0 auto clamp(3rem,6vw,5rem); text-align:center; }
@@ -192,8 +192,8 @@ a.collection-card:focus-visible { outline-offset:-5px; outline-color:var(--ivory
 .value-card h3 { margin:0 0 .8rem; color:var(--gold-text); font:500 clamp(1.05rem,1.8vw,1.3rem)/1.4 var(--heading); }
 .value-card p { margin:0; color:var(--espresso); font-size:1.1rem; line-height:1.6; }
 @media (max-width:767.98px) { .about-main{padding:7rem 1rem 4.5rem}.about-layout{width:100%}.about-portrait{width:150px;height:150px;max-width:150px;margin:0}.about-copy{width:100%;margin-inline:auto;font-size:16px;line-height:1.65}.about-copy p{margin-bottom:2rem}.about-copy .aside{white-space:normal}.story-signoff{gap:1rem}.story-signoff .about-signature{margin:0!important}.values-section{margin-top:0;padding-top:0}.story-section{margin-top:4.5rem;padding-top:3rem}.values-grid{grid-template-columns:1fr}.value-card p{font-size:1.05rem} }
-.product-page { background:var(--ivory); }
-.shop-page { background:var(--ivory); }
+.product-page { background:var(--ivory) center top/cover no-repeat; }
+.shop-page { background:var(--ivory) center top/cover no-repeat; }
 .product-checkout-options:not([hidden]) { display:flex; flex-wrap:wrap; align-items:center; gap:.5rem 1rem; margin:.5rem 0; }
 .product-checkout-options select,.product-checkout-options button { font:inherit; min-height:44px; color:inherit; }
 .product-checkout-options button { padding:.35rem .6rem; background:transparent; border:1px solid var(--gold-text); }
@@ -365,3 +365,9 @@ a.collection-card:focus-visible { outline-offset:-5px; outline-color:var(--ivory
   .legal-body,.policy-body,.product-copy { overflow-wrap:anywhere; }
   .story-signoff { flex-wrap:wrap; }
 }
+
+/* Secondary pages keep their existing background attachment and scrolling. */
+body:not(.home-page) {
+  background-image:url("../assets/Secondary Ivory background.png");
+}
+body.admin { background-position:center top; background-size:cover; background-repeat:no-repeat; }
