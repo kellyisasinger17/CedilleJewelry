@@ -1,5 +1,16 @@
 {
+  "name": "cedille-storefront",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "preview": "node scripts/preview.mjs"
+  },
+  "engines": {
+    "node": ">=22"
+  },
   "dependencies": {
-    "@supabase/supabase-js": "2.120.0"
+    "@netlify/blobs": "11.1.12"
   }
 }

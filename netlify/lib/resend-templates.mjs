@@ -1,5 +1,4 @@
-import { checkoutOrigin } from "./store.mjs";
-import { photoSource } from "./product-images.mjs";
+import { checkoutOrigin, photoSource } from "./services.mjs";
 
 export const templateSettings = {
   paid: "RESEND_ORDER_TEMPLATE_ID", shipped: "RESEND_SHIPPING_TEMPLATE_ID",
@@ -16,6 +15,7 @@ export const sampleFields = {
   tracking_url: "https://tools.usps.com/go/TrackConfirmAction?tLabels=SAMPLE-123",
   cancellation_reason: "Requested by the customer", items: "1 × Sample earrings\n1 × Sample pendant",
   total_paid_cents: 12000, refund_cents: 4000, currency: "USD",
+  production_lead_time: "", stripe_session_id: "", payment_intent: "",
 };
 
 export function buildTemplateRequest(type, fields, to, test = false) {
