@@ -12,7 +12,7 @@ alter table public.store_order_mail enable row level security;
 revoke all on public.store_order_mail from public, anon, authenticated, service_role;
 create index store_order_mail_due on public.store_order_mail(next_attempt_at) where sent_at is null;
 
-create function public.store_queue_order_mail()
+create or replace function public.store_queue_order_mail()
 returns trigger language plpgsql security definer set search_path = ''
 as $$
 declare

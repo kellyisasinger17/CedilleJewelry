@@ -27,7 +27,8 @@ export function checkoutConfigured() {
 
 export async function database(path, body) {
   const url = new URL(process.env.SUPABASE_URL);
-  if (url.protocol !== "https:") throw new Error("Invalid database URL");
+  if (url.protocol !== "https:" || !url.hostname.endsWith(".supabase.co") ||
+      url.username || url.password || url.port) throw new Error("Invalid database URL");
   const key = process.env.SUPABASE_SECRET_KEY;
   const headers = { apikey: key, "content-type": "application/json" };
   if (key?.startsWith("eyJ")) headers.authorization = "Bearer " + key;

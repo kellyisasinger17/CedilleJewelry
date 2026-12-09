@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
+import { database } from "../netlify/lib/store.mjs";
 import adminAccess from "../netlify/functions/admin-access.mjs";
 
 test("administrator allowlist grants active password sessions without a second factor", async (t) => {
@@ -50,6 +51,21 @@ test("administrator allowlist grants active password sessions without a second f
   assert.equal((await lookup("aal1", ["password"])).member, false);
   await db.exec("update public.store_administrators set revoked_at = null; update auth.sessions set created_at = now() - interval '13 hours'");
   assert.equal((await lookup("aal1", ["password"])).member, false);
+  await db.exec("update public.store_administrators set role='owner'");
+  await db.exec(await readFile(new URL("../supabase/migrations/202612040003_protect_final_owner.sql", import.meta.url), "utf8"));
+  for (const sql of [
+    "update public.store_administrators set role='administrator'",
+    "update public.store_administrators set revoked_at=now()",
+    "delete from public.store_administrators",
+    "truncate public.store_administrators",
+  ]) await assert.rejects(db.exec(sql), { code: "23514" });
+  const alternate = "10000000-0000-4000-8000-000000000002";
+  await db.query("insert into auth.users values ($1)", [alternate]);
+  await db.query("insert into public.store_administrators(user_id,role) values ($1,'owner')", [alternate]);
+  await db.query("update public.store_administrators set revoked_at=now() where user_id=$1", [id]);
+  await assert.rejects(db.query("delete from public.store_administrators where user_id=$1", [alternate]), { code: "23514" });
+  assert.equal((await db.query("select count(*)::int as total from public.store_administrators where role='owner' and revoked_at is null")).rows[0].total, 1);
+
 });
 
 test("Netlify access function limits context and forwards only public key plus user bearer", async (t) => {
@@ -74,4 +90,13 @@ test("Netlify access function limits context and forwards only public key plus u
   assert.deepEqual(await config.json(), { url: "https://fixture.supabase.co", key: "sb_publishable_fixture" });
   assert.equal((await adminAccess(new Request(target, { headers: credentials }), context)).status, 403);
   assert.equal(fetchMock.mock.callCount(), 1);
+});
+
+test("database rejects unapproved service credential destinations before fetch", async (t) => {
+  const mock = t.mock.method(globalThis, "fetch", () => { throw new Error("Unexpected network request"); });
+  for (const url of ["https://example.invalid", "https://fixture.supabase.co:444", "https://user@fixture.supabase.co"]) {
+    process.env.SUPABASE_URL = url;
+    await assert.rejects(database("rpc/store_checkout_catalog", {}), /Invalid database URL/);
+  }
+  assert.equal(mock.mock.callCount(), 0);
 });

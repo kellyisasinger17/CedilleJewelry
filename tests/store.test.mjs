@@ -21,7 +21,7 @@ test("checkout and signed webhook against isolated PostgreSQL fixtures", async (
   const site = "https://store.example";
   const secret = "fixture-signing-secret";
   Object.assign(process.env, {
-    SITE_URL: site, SUPABASE_URL: "https://database.example", SUPABASE_SECRET_KEY: "fixture-db",
+    SITE_URL: site, SUPABASE_URL: "https://fixture.supabase.co", SUPABASE_SECRET_KEY: "fixture-db",
     STRIPE_SECRET_KEY: "sk_live_fixture_only", STRIPE_WEBHOOK_SECRET: secret,
     CHECKOUT_ENABLED: "false",
   });
@@ -38,7 +38,7 @@ test("checkout and signed webhook against isolated PostgreSQL fixtures", async (
       orders.push(options.body.get("metadata[store_order_id]"));
       return Response.json({ livemode: true, id: "cs_fixture_" + orders.length, url: "https://checkout.stripe.com/fixture" });
     }
-    assert.equal(target.origin, "https://database.example");
+    assert.equal(target.origin, "https://fixture.supabase.co");
     const data = JSON.parse(options.body);
     const rpc = target.pathname.split("/").pop();
     await db.exec("set role service_role");
