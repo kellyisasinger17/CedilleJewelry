@@ -10,9 +10,8 @@ h1,h2 { font-family:var(--display-heading); }
 :focus-visible { outline:3px solid var(--espresso); outline-offset:3px; box-shadow:0 0 0 3px var(--ivory); }
 .site-header { position:fixed; inset:0 0 auto; z-index:1030; }
 .navbar { min-height:4.5rem; padding:.3rem 0; background:rgba(var(--ivory-rgb),.98); border-bottom:1px solid rgba(165,135,84,.35); box-shadow:0 4px 24px rgba(var(--espresso-rgb),.045); backdrop-filter:blur(12px); }
-.navbar-brand { display:block; padding:0; }
-.navbar-logo-crop { position:relative; display:block; width:2.4rem; height:3.45rem; overflow:hidden; }
-.navbar-logo-crop img { width:100%; height:100%; object-fit:contain; }
+.navbar > .container-xl { justify-content:center; }
+.navbar-collapse { justify-content:center; text-align:center; }
 .navbar-nav { gap:clamp(.25rem,1.2vw,1.1rem); }
 .nav-link { position:relative; padding:.55rem .45rem!important; color:var(--espresso); font:500 .9rem/1.2 var(--body); letter-spacing:.075em; text-transform:uppercase; }
 .nav-link::after { content:""; position:absolute; right:.7rem; bottom:.45rem; left:.7rem; height:1px; background:var(--gold); transform:scaleX(0); transition:transform .3s ease; }
@@ -344,7 +343,7 @@ a.collection-card:focus-visible { outline-offset:-5px; outline-color:var(--ivory
 @media (max-width:991.98px) {
   .navbar-toggler { min-width:44px; min-height:44px; }
   .navbar-collapse.show { max-height:calc(100dvh - 5rem); overflow-y:auto; }
-  .navbar-collapse .nav-link { display:flex; align-items:center; min-height:44px; }
+  .navbar-collapse .nav-link { display:flex; justify-content:center; align-items:center; min-height:44px; }
   .navbar-collapse .nav-link:focus-visible { outline-offset:-4px; }
 }
 
