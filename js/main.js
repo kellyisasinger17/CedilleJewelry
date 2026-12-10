@@ -75,7 +75,4 @@
     panel.querySelector("p").textContent = "Thank you. Check your email for your payment receipt, or contact us if you need help with your order.";
   }
 
-  const bagScript = document.createElement("script");
-  bagScript.src = "/js/shopping-bag.js";
-  document.head.append(bagScript);
 })();

@@ -3,3 +3,12 @@
 .netlify/
 dist/
 node_modules/
+
+# Never commit private migration exports, customer data or manual email inputs.
+backups/
+private/
+*.dump
+*.backup
+*.sql.gz
+*.csv
+*.ledger.json
