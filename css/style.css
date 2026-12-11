@@ -371,3 +371,11 @@ p { margin:0 0 1.5rem; }
 @media (prefers-reduced-motion:reduce) { .muse-card-button { transition:none; } }
 
 .collection-coming-soon { text-align:center; font-size:1rem; }
+
+/* Accessibility refinements: functional borders, reflow, and anchored focus. */
+:root { --color-control-border:#8A6D3F; }
+:focus-visible { scroll-margin-top:calc(var(--header-height) + 1rem); }
+.contact-field :is(input,select,textarea),.muse-card-button { border-color:var(--color-control-border); }
+.contact-field input::placeholder,.contact-field textarea::placeholder { color:var(--color-primary); opacity:1; }
+.muse-card-title,.muse-card-description { overflow-wrap:anywhere; }
+@media (prefers-reduced-motion:reduce) { .product-media > img:not([hidden]):hover { transform:none; } }

@@ -1,6 +1,6 @@
 [build]
-  command = ""
-  publish = "."
+  command = "python3 build-site.py"
+  publish = "dist"
 
 [[headers]]
   for = "/*"

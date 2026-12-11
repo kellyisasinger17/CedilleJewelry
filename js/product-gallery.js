@@ -16,13 +16,8 @@ document.querySelectorAll('[data-product-gallery]').forEach(gallery => {
       item.classList.toggle('is-selected', i === current);
     });
     const selected = media[current];
-    // Load and play only when selected; muted playback keeps audio opt-in.
+    // Load only when selected; playback requires native user controls.
     if (selected.dataset.src && !selected.getAttribute('src')) selected.src = selected.dataset.src;
-    if (selected.matches('video')) {
-      selected.muted = true;
-      // Native controls remain available if the browser declines playback.
-      selected.play().catch(() => {});
-    }
     stage.style.removeProperty('--zoom-x');
     stage.style.removeProperty('--zoom-y');
     thumbnails.forEach((button, i) => button.setAttribute('aria-pressed', String(i === current)));
@@ -38,7 +33,7 @@ document.querySelectorAll('[data-product-gallery]').forEach(gallery => {
   next.addEventListener('click', () => show(current + 1));
   thumbnails.forEach((button, index) => button.addEventListener('click', () => show(index)));
   gallery.addEventListener('keydown', event => {
-    if (event.target.closest('video')) return; // Keep native player shortcuts intact.
+    if (event.target.closest('video, [data-gallery-previous], [data-gallery-next]')) return; // Preserve native control shortcuts.
     const index = { ArrowLeft: current - 1, ArrowRight: current + 1, Home: 0, End: media.length - 1 }[event.key];
     if (index === undefined) return;
     event.preventDefault();
