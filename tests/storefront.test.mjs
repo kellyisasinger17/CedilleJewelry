@@ -18,15 +18,15 @@ test('all public HTML, local assets and navigation targets resolve',async()=>{
   }
  }
 });
-test('catalog has five preserved products, local photos, original prices and no invented links',()=>{
+test('catalog preserves approved products and keeps JEANNE pending, local photos, original prices and no invented links',()=>{
  validateCatalog(products);
- assert.deepEqual(products.map(p=>p.priceCents),[28500,32000,32000,25000,79500]);
- assert.equal(products.length,5);
+ assert.deepEqual(products.map(p=>p.priceCents),[28500,32000,32000,25000,79500,null]);
+ assert.equal(products.length,6);
  assert.ok(products.every(p=>p.paymentLink===null&&!purchasable(p)));
- assert.ok(products.filter(p=>p.collection==='botanicals').every(p=>p.productionLeadTime==='10–14 business days'&&p.salesModel==='made_to_order'));
+ assert.ok(products.filter(p=>p.collection==='botanicals').every(p=>p.salesModel==='made_to_order'));
 });
 test('purchase gate rejects unsafe/test URLs, paused, sold-out and unverified limited products',()=>{
- const base={...products[0],paymentLink:'https://buy.stripe.com/abc123',paymentLinkApproved:true};
+ const base={...products[0],productionLeadTime:'Approved timeframe',paymentLink:'https://buy.stripe.com/abc123',paymentLinkApproved:true};
  assert.equal(purchasable(base),true);
  for(const patch of [{purchasingPaused:true},{availability:'sold_out'},{availability:'temporarily_unavailable'},{availability:'coming_soon'},{paymentLinkApproved:false},{productionLeadTime:null},{paymentLink:'https://buy.stripe.com/test_fake'},{salesModel:'one_of_a_kind',inventoryLimitVerified:false}])assert.equal(purchasable({...base,...patch}),false);
  for(const url of ['http://buy.stripe.com/abc','https://buy.stripe.com.evil.test/abc','https://evil@buy.stripe.com/abc','javascript:alert(1)','https://buy.stripe.com/test_fake'])assert.equal(validPaymentLink(url),false);
@@ -40,11 +40,11 @@ test('generated product pages have accurate metadata and disabled purchases',asy
   assert.match(html,/property="og:image"/);
   const schema=JSON.parse(html.match(/application\/ld\+json">(.*?)<\/script>/s)[1]);
   assert.equal(schema.sku,p.sku);assert.equal(schema.offers,undefined);
-  if(p.salesModel==='made_to_order')assert.ok(html.includes('production-notice')&&html.includes(p.productionLeadTime));
+  if(p.salesModel==='made_to_order')assert.ok(html.includes('production-notice')&&html.includes(p.productionLeadTime || 'Production timeframe will be shared'));
  }
 });
 test('collections include products once, empty heirloom remains accessible',async()=>{
- for(const [collection,count] of [['shop',5],['botanicals',4],['atelier',1],['heirloom',0]]) {
+ for(const [collection,count] of [['shop',6],['botanicals',4],['atelier',1],['heirloom',0]]) {
   const html=await read('dist/'+collection+'.html');
   assert.equal([...html.matchAll(/<article class="shop-card">/g)].length,count);
  }
@@ -56,12 +56,24 @@ test('publish output excludes private source and retired interfaces; sitemap has
  for(const p of products)assert.ok(xml.includes('/'+p.slug+'.html'));
  const config=await read('netlify.toml');assert.match(config,/from = "\/admin\/\*"[\s\S]*?status = 404/);assert.match(config,/from = "\/bag.html"[\s\S]*?status = 301/);
 });
-test('home artwork and mobile scrolling rules remain intact',async()=>{
+test('all pages share a fixed viewport background with a mobile artwork variant',async()=>{
  const css=await read('dist/css/style.css');
- assert.match(css,/body:not\(\.home-page\)\s*\{\s*background-image:url\("\.\.\/assets\/Secondary Ivory background.png"\)/);
- assert.match(css,/\.home-page::before[\s\S]*?position:fixed/);
- assert.match(css,/html \{ scroll-behavior:smooth/);
- assert.match(css,/background-attachment:scroll/);
+ assert.match(css,/body::before, \.home-page::before[\s\S]*?position:fixed;[\s\S]*?inset:0;[\s\S]*?pointer-events:none/);
+ assert.match(css,/background:url\("\.\.\/assets\/Cedille and Co Web Banner Art Nouveau \(1\).png"\) center\/cover no-repeat/);
+});
+test('requested products have matching photo, film, on-ear sequence and deferred videos',async()=>{
+ for(const slug of ['majora','wisteria','jeanne','olea']) {
+  const p=products.find(p=>p.slug===slug), html=await read('dist/'+slug+'.html');
+  assert.equal(p.paymentLinkPlaceholder,slug.toUpperCase()+'_STRIPE_PAYMENT_LINK');
+  assert.equal((html.match(/data-thumbnail=/g)||[]).length,3);
+  assert.match(html,/<video[^>]*data-src=[^>]*controls playsinline preload="none" hidden/);
+  assert.doesNotMatch(html,/<video[^>]*\s(?:src|autoplay)=/);
+  assert.ok(html.indexOf('id="media-0"')<html.indexOf('id="media-1"'));
+  assert.ok(html.indexOf('id="media-1"')<html.indexOf('id="media-2"'));
+  await access('dist'+decodeURIComponent(p.video.src));
+ }
+ const jeanne=products.find(p=>p.slug==='jeanne');
+ assert.equal(jeanne.collection,null);assert.equal(jeanne.salesModel,null);assert.equal(jeanne.priceCents,null);
 });
 test('build emits a direct approved link without client JavaScript and preserves sold-out pages',async()=>{
  const {mkdtemp,mkdir,symlink,writeFile,cp,rm}=await import('node:fs/promises');
@@ -72,7 +84,7 @@ test('build emits a direct approved link without client JavaScript and preserves
   for(const page of ['index','about','collections','contact','faqs','legal','thanks'])await cp(page+'.html',join(temp,page+'.html'));
   await mkdir(join(temp,'data'));
   const sample=structuredClone(products);
-  Object.assign(sample[0],{paymentLink:'https://buy.stripe.com/approvedFixture',paymentLinkApproved:true});
+  Object.assign(sample[0],{paymentLink:'https://buy.stripe.com/approvedFixture',paymentLinkApproved:true,productionLeadTime:'Approved timeframe'});
   sample[1].availability='sold_out';
   await writeFile(join(temp,'data/products.json'),JSON.stringify(sample));
   execFileSync(process.execPath,[resolve('scripts/build.mjs')],{cwd:temp});

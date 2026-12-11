@@ -9,16 +9,12 @@
     "currency": "USD",
     "photographs": [
       {
-        "src": "/assets/MAJORA%20Snapdragon%202.png",
-        "alt": "Sterling silver snapdragon drops with stacked blossoms and buds, shown from the front and side",
-        "width": "781",
-        "height": "790"
+        "src": "/assets/Majora%20product%20photo.JPEG",
+        "alt": "MAJORA earrings — product photograph"
       },
       {
-        "src": "/assets/MAJORA%20Snapdragon%203.png",
-        "alt": "Two sterling silver snapdragon drops angled inward, with the posts and butterfly backs visible",
-        "width": "904",
-        "height": "751"
+        "src": "/assets/Majora%20on%20ear.jpg",
+        "alt": "MAJORA earrings worn on the ear"
       }
     ],
     "metal": "Solid Sterling Silver (.925)",
@@ -30,7 +26,7 @@
       "Closure: Post back with butterfly clasp"
     ],
     "salesModel": "made_to_order",
-    "productionLeadTime": "10–14 business days",
+    "productionLeadTime": null,
     "availability": "made_to_order",
     "purchasingPaused": false,
     "paymentLink": null,
@@ -38,7 +34,13 @@
     "stripePaymentLinkId": null,
     "inventoryLimitVerified": false,
     "seoTitle": "MAJORA Snapdragon Drop Earrings | Cédille & Co.",
-    "seoDescription": "MAJORA Snapdragon Drop Earrings in solid sterling silver."
+    "seoDescription": "MAJORA Snapdragon Drop Earrings in solid sterling silver.",
+    "video": {
+      "src": "/assets/Majora%20in%20box.mov",
+      "poster": "/assets/Majora%20product%20photo.JPEG",
+      "label": "MAJORA in-box film"
+    },
+    "paymentLinkPlaceholder": "MAJORA_STRIPE_PAYMENT_LINK"
   },
   {
     "name": "WISTERIA Vine Stud Earrings",
@@ -50,16 +52,12 @@
     "currency": "USD",
     "photographs": [
       {
-        "src": "/assets/products/wisteria-1.webp",
-        "alt": "Sterling silver wisteria drops with cascading blossoms, shown from the front and side",
-        "width": "713",
-        "height": "805"
+        "src": "/assets/Wisteria%20product%20photo.JPEG",
+        "alt": "WISTERIA earrings — product photograph"
       },
       {
-        "src": "/assets/products/wisteria-2.webp",
-        "alt": "Sterling silver wisteria drops at a second angle, showing the curved petals and earring post",
-        "width": "767",
-        "height": "830"
+        "src": "/assets/Wisteria%20on%20ear.PNG",
+        "alt": "WISTERIA earrings worn on the ear"
       }
     ],
     "metal": "Solid Sterling Silver (.925)",
@@ -71,7 +69,7 @@
       "Closure: Post back with butterfly clasp"
     ],
     "salesModel": "made_to_order",
-    "productionLeadTime": "10–14 business days",
+    "productionLeadTime": null,
     "availability": "made_to_order",
     "purchasingPaused": false,
     "paymentLink": null,
@@ -79,7 +77,13 @@
     "stripePaymentLinkId": null,
     "inventoryLimitVerified": false,
     "seoTitle": "WISTERIA Vine Stud Earrings | Cédille & Co.",
-    "seoDescription": "WISTERIA Vine Stud Earrings in solid sterling silver."
+    "seoDescription": "WISTERIA Vine Stud Earrings in solid sterling silver.",
+    "video": {
+      "src": "/assets/Wisteria%20in%20box.MOV",
+      "poster": "/assets/Wisteria%20product%20photo.JPEG",
+      "label": "WISTERIA in-box film"
+    },
+    "paymentLinkPlaceholder": "WISTERIA_STRIPE_PAYMENT_LINK"
   },
   {
     "name": "OLEA Olive Branch Stud Earrings",
@@ -91,16 +95,12 @@
     "currency": "USD",
     "photographs": [
       {
-        "src": "/assets/Olea%201.png",
-        "alt": "Pair of sterling silver olive branch studs with sculpted leaves and olives, angled toward each other",
-        "width": "1048",
-        "height": "786"
+        "src": "/assets/Olea%20product%20photo.JPEG",
+        "alt": "OLEA earrings — product photograph"
       },
       {
-        "src": "/assets/Olea%202.png",
-        "alt": "Sterling silver olive branch earrings shown face-on and in profile, with the post and butterfly clasp visible",
-        "width": "841",
-        "height": "771"
+        "src": "/assets/Olea%20on%20ear.PNG",
+        "alt": "OLEA earrings worn on the ear"
       }
     ],
     "metal": "Solid Sterling Silver (.925)",
@@ -112,7 +112,7 @@
       "Closure: Post back with butterfly clasp"
     ],
     "salesModel": "made_to_order",
-    "productionLeadTime": "10–14 business days",
+    "productionLeadTime": null,
     "availability": "made_to_order",
     "purchasingPaused": false,
     "paymentLink": null,
@@ -120,7 +120,13 @@
     "stripePaymentLinkId": null,
     "inventoryLimitVerified": false,
     "seoTitle": "OLEA Olive Branch Stud Earrings | Cédille & Co.",
-    "seoDescription": "OLEA Olive Branch Stud Earrings in solid sterling silver."
+    "seoDescription": "OLEA Olive Branch Stud Earrings in solid sterling silver.",
+    "video": {
+      "src": "/assets/Olea%20in%20box.MOV",
+      "poster": "/assets/Olea%20product%20photo.JPEG",
+      "label": "OLEA in-box film"
+    },
+    "paymentLinkPlaceholder": "OLEA_STRIPE_PAYMENT_LINK"
   },
   {
     "name": "FORTUNA Four-Leaf Clover Earrings",
@@ -214,5 +220,45 @@
     "inventoryLimitVerified": false,
     "seoTitle": "Natural Peridot Stud Earrings | 10K Yellow Gold | Cédille & Co.",
     "seoDescription": "Natural Peridot Stud Earrings | 10K Yellow Gold with oval checker-cut gemstones."
+  },
+  {
+    "name": "JEANNE",
+    "sku": "jeanne",
+    "slug": "jeanne",
+    "collection": null,
+    "descriptionHtml": "<p>Product details will be shared soon.</p>",
+    "priceCents": null,
+    "currency": "USD",
+    "photographs": [
+      {
+        "src": "/assets/Jeanne%20product%20image.jpg",
+        "alt": "JEANNE earrings — product photograph"
+      },
+      {
+        "src": "/assets/Jeanne%20on%20ear.PNG",
+        "alt": "JEANNE earrings worn on the ear"
+      }
+    ],
+    "metal": null,
+    "gemstones": null,
+    "dimensions": null,
+    "careInstructions": null,
+    "details": [],
+    "salesModel": null,
+    "productionLeadTime": null,
+    "availability": "coming_soon",
+    "purchasingPaused": false,
+    "paymentLink": null,
+    "paymentLinkApproved": false,
+    "stripePaymentLinkId": null,
+    "inventoryLimitVerified": false,
+    "seoTitle": "JEANNE | Cédille & Co.",
+    "seoDescription": "Discover JEANNE from Cédille & Co. View the product film and on-ear photography.",
+    "video": {
+      "src": "/assets/Jeanne%20product%20video.MOV",
+      "poster": "/assets/Jeanne%20product%20image.jpg",
+      "label": "JEANNE product film"
+    },
+    "paymentLinkPlaceholder": "JEANNE_STRIPE_PAYMENT_LINK"
   }
 ]
