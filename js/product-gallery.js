@@ -16,8 +16,10 @@ document.querySelectorAll('[data-product-gallery]').forEach(gallery => {
       item.classList.toggle('is-selected', i === current);
     });
     const selected = media[current];
-    // Load only when selected; playback requires native user controls.
+    // Play selected videos silently; native controls remain available if playback is blocked.
+    if (selected.matches('video')) selected.muted = true;
     if (selected.dataset.src && !selected.getAttribute('src')) selected.src = selected.dataset.src;
+    if (selected.matches('video')) selected.play().catch(() => {});
     stage.style.removeProperty('--zoom-x');
     stage.style.removeProperty('--zoom-y');
     thumbnails.forEach((button, i) => button.setAttribute('aria-pressed', String(i === current)));

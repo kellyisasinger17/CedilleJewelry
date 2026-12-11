@@ -70,3 +70,7 @@ Netlify previously published the project root. Its build now runs `python3 build
 3. Reflow and text spacing at 320px, 200% text scaling, 400% zoom, portrait/landscape, and forced colors; confirm focus remains visible and unobscured.
 4. Inspect all four videos and create only accurate, applicable alternatives; verify reduced motion and no unexpected playback.
 5. On authorized future testing, evaluate Formspree response/accessibility and third-party embeds/checkout without assuming third-party conformance. Never infer full compliance from the checks documented here.
+
+## Subsequent requested behavior change — product videos
+
+The owner subsequently requested restoration of automatic playback when selecting a product video. The shared gallery now attempts muted inline playback on selection and retains native controls when the browser rejects playback. Switching media, hiding the document, and leaving the page still pause playback. This supersedes R5 and the report's user-controlled-only playback description above. No background or initial hidden video playback was added. Playback and any applicable motion/media criteria require manual browser verification; the static audit is not a current compliance certification.
