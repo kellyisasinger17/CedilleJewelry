@@ -10,8 +10,9 @@
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300..700;1,300..700&amp;display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/style.css">
   <script src="js/main.js" defer></script>
+  <script src="js/contact-form.js" defer></script>
 </head>
-<body id="top">
+<body class="web-banner-background" id="top">
   <a class="skip-link" href="#main-content">Skip to main content</a>
   <header class="site-header">
     <nav class="navbar navbar-expand-lg" aria-label="Primary navigation">
@@ -25,9 +26,9 @@
               <details class="nav-dropdown">
                 <summary class="nav-link">The Muses<span class="nav-chevron" aria-hidden="true"></span></summary>
                 <ul class="nav-dropdown-list">
-                  <li><a class="nav-dropdown-link" href="artistic.html">Artistic</a></li>
-                  <li><a class="nav-dropdown-link" href="historical.html">Historical</a></li>
-                  <li><a class="nav-dropdown-link" href="romantic.html">Romantic</a></li>
+                  <li><a class="nav-dropdown-link" href="artistic.html">The Artistic Muses</a></li>
+                  <li><a class="nav-dropdown-link" href="historical.html">The Historical Muses</a></li>
+                  <li><a class="nav-dropdown-link" href="romantic.html">The Romantic Muses</a></li>
                 </ul>
               </details>
             </li>
@@ -46,7 +47,55 @@
       </div>
     </nav>
   </header>
-  <main class="page-main" id="main-content" tabindex="-1"></main>
+  <main class="page-main contact-main" id="main-content" tabindex="-1">
+    <div class="contact-content">
+      <header class="collection-heading">
+        <h1>CONTACT</h1>
+      </header>
+      <div class="contact-intro">
+        <p>We would be delighted to hear from you.</p>
+        <p>Whether you have a question about your adornments, an existing order, or a potential collaboration, please leave us a note below.</p>
+      </div>
+      <form class="contact-form" id="contact-form" action="https://formspree.io/f/mzerokaw" method="post">
+        <div class="contact-field">
+          <label for="contact-name">Name</label>
+          <input type="text" id="contact-name" name="name" autocomplete="name" required>
+        </div>
+        <div class="contact-field">
+          <label for="contact-email">Email</label>
+          <input type="email" id="contact-email" name="email" autocomplete="email" required>
+        </div>
+        <div class="contact-field">
+          <label for="contact-inquiry">Inquiry</label>
+          <select id="contact-inquiry" name="inquiry" required>
+            <option value="" selected disabled>Select your inquiry</option>
+            <option value="Order Inquiry">Order Inquiry</option>
+            <option value="Return Inquiry">Return Inquiry</option>
+            <option value="Partnership Inquiry">Partnership Inquiry</option>
+            <option value="General Inquiry">General Inquiry</option>
+          </select>
+        </div>
+        <div class="contact-field">
+          <label for="contact-order-number">Order Number (Optional)</label>
+          <input type="text" id="contact-order-number" name="order_number" aria-describedby="contact-order-help">
+          <p class="contact-help" id="contact-order-help">If your inquiry concerns an existing order, please include your order number.</p>
+        </div>
+        <div class="contact-field">
+          <label for="contact-message">Message</label>
+          <textarea id="contact-message" name="message" rows="6" required></textarea>
+        </div>
+        <div hidden aria-hidden="true">
+          <label for="contact-gotcha">Leave this field empty</label>
+          <input type="text" id="contact-gotcha" name="_gotcha" tabindex="-1" autocomplete="off">
+        </div>
+        <div class="contact-submit">
+          <button class="button" type="submit">SEND CORRESPONDENCE</button>
+          <p class="contact-status" id="contact-status" role="status" aria-live="polite" aria-atomic="true"></p>
+        </div>
+      </form>
+      <p class="contact-privacy">By submitting this form, you acknowledge our <a href="legal.html#privacy-policy">Privacy Policy</a>.</p>
+    </div>
+  </main>
   <footer class="site-footer">
     <div class="footer-inner">
       <div class="footer-grid">

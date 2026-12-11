@@ -21,8 +21,9 @@ body {
   background:var(--color-background);
   font:400 1.125rem/1.65 var(--font-primary);
 }
-/* Isolated negative stacking keeps the artwork behind content, including on iOS. */
-body::before {
+/* Opt-in fixed artwork; all other pages inherit the solid Warm Ivory body background.
+   Isolated negative stacking keeps the artwork behind content, including on iOS. */
+body.web-banner-background::before {
   content:"";
   position:fixed;
   inset:0;
@@ -99,8 +100,8 @@ p { margin:0 0 1.5rem; }
 :is(.legal-main,.faq-main) .legal-heading h1 { margin-bottom:1rem; }
 :is(.legal-main,.faq-main) .legal-divider { width:5rem; height:1px; margin-inline:auto; background:var(--color-accent); }
 :is(.legal-main,.faq-main) .legal-policies { display:grid; gap:clamp(1.25rem,3vw,2rem); }
-:is(.legal-main,.faq-main) .legal-policy { min-width:0; border:1px solid var(--color-accent); background:var(--color-background); border-radius:var(--container-radius); box-shadow:none; scroll-margin-top:1rem; }
-:is(.legal-main,.faq-main) .legal-policy > summary { display:flex; align-items:center; justify-content:space-between; gap:1.5rem; min-height:44px; padding:clamp(1.25rem,3vw,2rem); cursor:pointer; list-style:none; }
+:is(.legal-main,.faq-main) .legal-policy { min-width:0; border:0; border-bottom:1px solid var(--color-accent); background:transparent; border-radius:0; box-shadow:none; scroll-margin-top:1rem; }
+:is(.legal-main,.faq-main) .legal-policy > summary { display:flex; align-items:center; justify-content:space-between; gap:1.5rem; min-height:44px; padding:clamp(1.5rem,3vw,2.25rem) 0; cursor:pointer; list-style:none; }
 :is(.legal-main,.faq-main) .legal-policy > summary::-webkit-details-marker { display:none; }
 :is(.legal-main,.faq-main) .legal-policy > summary::marker { content:""; }
 :is(.legal-main,.faq-main) .legal-policy > summary :is(h2,h3) { margin:0; font-size:clamp(1.125rem,2.5vw,1.5rem); font-weight:500; letter-spacing:.08em; text-transform:uppercase; overflow-wrap:anywhere; }
@@ -109,8 +110,7 @@ p { margin:0 0 1.5rem; }
 :is(.legal-main,.faq-main) .legal-indicator { flex:none; width:1.25rem; text-align:center; font-size:1.75rem; line-height:1; }
 :is(.legal-main,.faq-main) .legal-indicator::before { content:"+"; }
 :is(.legal-main,.faq-main) .legal-policy[open] > summary .legal-indicator::before { content:"−"; }
-:is(.legal-main,.faq-main) .legal-policy[open] > summary { border-bottom:1px solid var(--color-accent); }
-:is(.legal-main,.faq-main) .legal-document { padding:clamp(1.25rem,3vw,2.5rem); color:var(--color-primary); font-size:1.25rem; line-height:1.6; overflow-wrap:anywhere; text-align:left; }
+:is(.legal-main,.faq-main) .legal-document { padding:0 0 clamp(1.5rem,3vw,2.5rem); color:var(--color-primary); font-size:1.25rem; line-height:1.6; overflow-wrap:anywhere; text-align:left; }
 :is(.legal-main,.faq-main) .legal-document h3 { margin:2rem 0 1rem; font-size:1.6rem; }
 :is(.legal-main,.faq-main) .legal-document h3:first-child { margin-top:0; }
 :is(.legal-main,.faq-main) .legal-document h4 { margin:1.75rem 0 .75rem; font-size:1.35rem; font-weight:500; line-height:1.3; }
@@ -126,9 +126,9 @@ p { margin:0 0 1.5rem; }
 .faq-main .legal-heading h1 { overflow-wrap:anywhere; }
 .faq-main .faq-subtitle { margin:1.25rem 0 0; font-size:1.25rem; font-style:italic; }
 .faq-main .faq-category { margin-bottom:clamp(2.5rem,6vw,4rem); }
-.faq-main .faq-category > h2 { width:fit-content; max-width:100%; padding:.35rem .75rem; background:var(--color-background); }
+.faq-main .faq-category > h2 { width:fit-content; max-width:100%; padding:.35rem 0; }
 .faq-main .legal-policy > summary h3 { font-size:clamp(1.25rem,2vw,1.375rem); letter-spacing:normal; text-transform:none; }
-.faq-main .faq-contact { margin-top:clamp(2.5rem,6vw,4rem); padding:clamp(1.5rem,4vw,3rem); border:1px solid var(--color-accent); background:var(--color-background); text-align:center; }
+.faq-main .faq-contact { margin-top:clamp(2.5rem,6vw,4rem); padding:clamp(1.5rem,4vw,3rem) 0; border-top:1px solid var(--color-accent); text-align:center; }
 
 /* Homepage composition from the supplied references. Shared page styles stay intact. */
 .home-main { width:100%; min-width:0; }
@@ -173,16 +173,13 @@ p { margin:0 0 1.5rem; }
 @media (prefers-reduced-motion:reduce) { .home-main .home-collections-link { transition:none; } }
 
 /* Shared container geometry: centered panels with the homepage hero's corners. */
-:is(.page-main,.home-main,.container-xl,.brand-lockup,.content-surface,.faq-category,.faq-contact,.legal-policies,.legal-policy,.site-footer,.navbar) {
+:is(.page-main,.home-main,.container-xl,.brand-lockup,.content-surface,.site-footer,.navbar) {
   margin-inline:auto;
   border-radius:var(--container-radius);
 }
 :is(.content-surface,.legal-policies,.legal-policy,.faq-category,.faq-contact) { width:100%; }
 .site-footer { width:100%; }
-.faq-main .faq-category > h2 { margin-inline:auto; text-align:center; border-radius:var(--container-radius); }
-:is(.legal-main,.faq-main) .legal-policy > summary { border-radius:var(--container-radius); }
-:is(.legal-main,.faq-main) .legal-policy[open] > summary { border-radius:var(--container-radius) var(--container-radius) 0 0; }
-:is(.legal-main,.faq-main) .legal-document { border-radius:0 0 var(--container-radius) var(--container-radius); }
+.faq-main .faq-category > h2 { margin-inline:auto; text-align:center; }
 .button { border-radius:var(--container-radius); }
 /* Override the embed's inline minimum width so it fits narrow screens. */
 .home-main #instagram-embed { width:100%; margin-inline:auto; border-radius:var(--container-radius); }
@@ -242,8 +239,6 @@ p { margin:0 0 1.5rem; }
 }
 
 /* Reusable product-page template: photography and checkout controls stay square. */
-body.product-page { background:var(--color-background); }
-body.product-page::before { content:none; }
 .product-layout { display:grid; grid-template-columns:minmax(0,45fr) minmax(0,55fr); align-items:start; gap:clamp(2rem,5vw,4rem); width:min(1150px,calc(100% - 3rem)); margin-inline:auto; padding-block:calc(var(--header-height) + clamp(2rem,5vw,4rem)) clamp(3rem,6vw,6rem); }
 .product-gallery { min-width:0; width:min(100%,480px); margin-inline:auto; }
 .product-media { position:relative; width:100%; aspect-ratio:1; display:grid; grid-template:minmax(0,1fr) / minmax(0,1fr); place-items:center; background:var(--color-background); touch-action:pan-y; }
@@ -299,3 +294,80 @@ body.product-page::before { content:none; }
 .product-media { border-radius:1rem; }
 .product-media > :is(img,video) { border-radius:1rem; }
 .product-thumbnails button,.product-thumbnails img { border-radius:.75rem; }
+
+/* Shared collection and related-product previews; only photographs are framed. */
+.collection-main { width:min(1100px,calc(100% - 2.5rem)); padding-inline:0; }
+.collection-heading { margin-bottom:clamp(2.5rem,6vw,4.5rem); text-align:center; }
+.collection-heading h1 { margin-bottom:1.25rem; }
+.collection-heading::after,.other-adornments > h2::after { content:""; display:block; width:5rem; height:1px; margin:1.25rem auto 0; background:var(--color-accent); }
+.product-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:clamp(1.5rem,4vw,3.5rem); width:min(100%,980px); padding:0; margin:0 auto; list-style:none; }
+.product-grid > li { min-width:0; }
+.product-grid > li:only-child { grid-column:1/-1; }
+.product-preview { display:block; width:100%; max-width:300px; margin-inline:auto; color:var(--color-primary); text-align:center; text-decoration:none; }
+.product-preview-image { display:block; width:100%; aspect-ratio:1; overflow:hidden; border-radius:35% 35% 1.5rem 1.5rem; background:var(--color-background); }
+.product-preview-image img { width:100%; height:100%; object-fit:contain; transition:opacity 200ms ease; }
+.product-preview-name { margin:1.25rem 0 .35rem; font-size:clamp(1.25rem,2.5vw,1.65rem); font-weight:500; letter-spacing:.1em; text-transform:uppercase; overflow-wrap:anywhere; }
+.product-preview-price { margin:0; font-size:1.25rem; font-weight:400; }
+.product-preview:focus-visible { outline:3px solid var(--color-primary); outline-offset:6px; }
+@media (hover:hover) { .product-preview:hover .product-preview-image img { opacity:.88; } }
+.other-adornments { grid-column:1/-1; min-width:0; width:100%; margin-top:clamp(2rem,5vw,4rem); }
+.other-adornments > h2 { margin-bottom:clamp(2rem,4vw,3rem); text-align:center; }
+.other-adornments-grid { grid-template-columns:repeat(2,minmax(0,1fr)); max-width:560px; }
+.other-adornments-grid .product-preview { max-width:250px; }
+@media (max-width:699.98px) { .product-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media (max-width:359.98px) { .product-grid { grid-template-columns:minmax(0,1fr); row-gap:2.5rem; } }
+@media (prefers-reduced-motion:reduce) { .product-preview-image img { transition:none; } }
+
+/* Three related products keep the existing smaller preview size and mobile grid. */
+@media (min-width:700px) {
+  .other-adornments-grid-three { grid-template-columns:repeat(3,minmax(0,1fr)); max-width:860px; }
+}
+
+/* Contact confirmation shares the brand divider and button components. */
+.thankyou-main { display:grid; place-items:center; min-height:100vh; min-height:100svh; text-align:center; }
+.thankyou-content { width:min(100%,38rem); }
+.thankyou-logo { width:8rem; margin:0 auto 2rem; }
+.thankyou-main .collection-heading { margin-bottom:2rem; }
+.thankyou-main h1 { font-size:clamp(2rem,5vw,3rem); overflow-wrap:anywhere; }
+.thankyou-actions { display:flex; flex-wrap:wrap; justify-content:center; gap:1rem; margin-top:2rem; }
+.thankyou-actions .button { max-width:100%; }
+
+/* Contact form: readable ivory surface over the opt-in fixed artwork. */
+.contact-content { width:min(100%,600px); margin-inline:auto; padding:clamp(1rem,4vw,2.5rem); background:rgba(251,249,247,.96); }
+.contact-main .collection-heading { margin-bottom:2rem; }
+.contact-intro { text-align:center; }
+.contact-form { display:grid; gap:1.5rem; min-width:0; }
+.contact-field { display:grid; gap:.5rem; min-width:0; }
+.contact-field label { font-weight:500; }
+.contact-field :is(input,select,textarea) { width:100%; min-width:0; min-height:48px; padding:.7rem .85rem; border:1px solid var(--color-accent); border-radius:0; background:var(--color-background); color:var(--color-primary); font:inherit; }
+.contact-field textarea { min-height:150px; resize:vertical; }
+.contact-help { margin:0; font-size:1rem; line-height:1.5; }
+.contact-submit { text-align:center; }
+.contact-submit .button { max-width:100%; }
+.contact-submit .button:disabled { cursor:wait; }
+.contact-status { margin:1rem 0 0; }
+.contact-status:empty { margin:0; }
+.contact-privacy { margin:1.5rem 0 0; font-size:1rem; text-align:center; }
+
+/* Homepage muse introductions share one ivory editorial surface. */
+.muse-collection-section { width:100%; padding-block:clamp(3rem,7vw,6rem); background:rgba(251,249,247,.90); }
+.muse-collection-content { width:min(100%,1200px); margin-inline:auto; }
+.muse-collection-heading { margin-bottom:1.5rem; }
+.home-main .muse-collection-heading h2 { text-transform:none; }
+.muse-collection-intro { max-width:38rem; margin:0 auto clamp(2.5rem,5vw,4rem); text-align:center; font-size:1.25rem; }
+.muse-collection-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:clamp(1.5rem,3.5vw,3.5rem); }
+.muse-card { display:flex; flex-direction:column; align-items:center; min-width:0; border-radius:10px; text-align:center; }
+.muse-card-image { display:block; width:min(100%,320px); margin-bottom:1.75rem; }
+.muse-card-image img { width:100%; height:auto; }
+.muse-card-title { display:flex; align-items:center; justify-content:center; min-height:2.4em; margin:0; font-size:clamp(1.3rem,2.1vw,1.7rem); line-height:1.2; letter-spacing:.075em; text-transform:uppercase; }
+.muse-card-divider { flex:none; width:3rem; height:1px; margin:1.25rem auto; background:var(--color-accent); }
+.muse-card-description { flex:1; max-width:30ch; margin:0 0 1.75rem; font-size:1.25rem; font-style:italic; line-height:1.6; }
+.muse-card-button { width:100%; max-width:320px; min-height:52px; padding:.85rem .5rem; border-color:var(--color-accent); border-radius:0; background:transparent; color:var(--color-primary); font-size:1rem; letter-spacing:.06em; transition:background-color 200ms ease,color 200ms ease; }
+.muse-card-button:hover { background:var(--color-primary); color:var(--color-background); }
+@media (max-width:767.98px) {
+  .muse-collection-grid { grid-template-columns:minmax(0,1fr); gap:4rem; }
+  .muse-card-title { min-height:0; }
+}
+@media (prefers-reduced-motion:reduce) { .muse-card-button { transition:none; } }
+
+.collection-coming-soon { text-align:center; font-size:1rem; }

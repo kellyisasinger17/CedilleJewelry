@@ -10,3 +10,14 @@
     X-Frame-Options = "DENY"
     Permissions-Policy = "camera=(), microphone=(), geolocation=()"
     Strict-Transport-Security = "max-age=31536000; includeSubDomains"
+
+# Restrict indexing for the confirmation page, including Netlify's clean URL.
+[[headers]]
+  for = "/thankyou.html"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow"
+
+[[headers]]
+  for = "/thankyou"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow"
